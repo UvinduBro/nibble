@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import BlogFrame from '../../../components/blog/BlogFrame';
 import { Blocks, Inline } from '../../../components/blog/Blocks';
-import { POSTS, getPost, postOg, readingMinutes, postText, headingId } from '../../../lib/blog';
-import { SITE, FOUNDERS, ldJson, crumbsLd } from '../../../lib/facts';
+import { POSTS, getPost, postOg, readingMinutes, postText, headingId, postQa } from '../../../lib/blog';
+import { SITE, FOUNDERS, ldJson, crumbsLd, faqLd } from '../../../lib/facts';
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }) {
   if (!p) return {};
   const img = postOg(p);
   return {
-    title: p.title,
+    title: p.seo ? { absolute: p.seo } : p.title,
     description: p.description,
     keywords: p.keywords,
     authors: [{ name: FOUNDERS[0].name, url: SITE + '/about' }],
@@ -60,10 +60,11 @@ export default async function Post({ params }) {
       '@context': 'https://schema.org', '@type': 'BlogPosting', '@id': url + '#post', mainEntityOfPage: url, url,
       headline: p.title, description: p.description, keywords: p.keywords.join(', '), articleSection: p.tag, wordCount: words,
       image: [SITE + p.hero, SITE + postOg(p)], datePublished: p.date, dateModified: p.updated || p.date, inLanguage: 'en',
-      author: { '@type': 'Person', name: FOUNDERS[0].name, url: SITE + '/about' },
+      author: { '@type': 'Person', '@id': SITE + '/about#uvindu', name: FOUNDERS[0].name, jobTitle: FOUNDERS[0].role, url: SITE + '/about', worksFor: { '@id': SITE + '/#org' } },
       publisher: { '@id': SITE + '/#org' }, isPartOf: { '@id': SITE + '/blog#blog' }, about: { '@id': SITE + '/#app' },
     },
     crumbsLd([['Blog', SITE + '/blog'], [p.short || p.title, url]]),
+    ...(postQa(p).length ? [faqLd(postQa(p))] : []),
   ];
   return (
     <BlogFrame>

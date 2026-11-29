@@ -75,3 +75,18 @@
   .bl-toc { position: static; margin-bottom: 26px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line-2); }
   .bl-body { font-size: 17px; }
 }
+
+/* question headings (answer engines read these) */
+.bl-q h3 { font-size: 18px; margin: 18px 0 6px; }
+.bl-q p { margin: 0; }
+/* comparison / data tables */
+.bl-table-wrap { overflow-x: auto; margin: 22px 0; -webkit-overflow-scrolling: touch; }
+.bl-table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 520px; }
+.bl-table caption { text-align: left; color: var(--ink-3); font-size: 13.5px; padding-bottom: 8px; }
+.bl-table th, .bl-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line-2); line-height: 1.45; }
+.bl-table thead th { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--line-2); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.bl-table tbody th { color: var(--ink); font-weight: 600; }
+.bl-table td { color: var(--ink-2); }
+.bl-qa .bl-q { padding: 16px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line-2); margin-bottom: 10px; }
+.bl-qa .bl-q h3 { margin: 0 0 8px; color: var(--ink); font-size: 17px; }
+.bl-qa .bl-q p { font-size: 16.5px; }

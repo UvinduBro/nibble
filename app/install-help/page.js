@@ -1,13 +1,27 @@
 import LegalPage from '../../components/landing/LegalPage';
 import release from '../../public/version.json';
 import { pageMetadata } from '../../lib/seo';
-import { crumbsLd, faqLd, ldJson, SITE } from '../../lib/facts';
+import { crumbsLd, faqLd, ldJson, stepsLd, SITE } from '../../lib/facts';
 
 const HELP_QA = [
   ['Windows says “Windows protected your PC”. How do I install Nibble?', 'Click More info, check it says Get-Nibble.exe, then click Run anyway. Or install with PowerShell: irm https://meetnibble.com/install.ps1 | iex'],
   ['Microsoft Defender removed Nibble. What do I do?', 'Open Windows Security, go to Virus & threat protection, then Protection history, choose the Nibble entry and click Allow on device, then run the installer again.'],
   ['My Mac says Apple cannot check Nibble. How do I open it?', 'Open System Settings, then Privacy & Security, scroll to Security and click Open Anyway next to Nibble, then confirm with your password.'],
   ['My Mac says Nibble is damaged. What do I do?', 'Move Nibble to Applications, open Terminal and run: xattr -cr /Applications/Nibble.app, then open Nibble again.'],
+];
+
+// the two most common fixes as HowTo steps (search engines show these as step lists)
+const WIN_STEPS = [
+  ['Download the installer', 'Download Get-Nibble.exe from meetnibble.com/download.'],
+  ['Open it', 'Double-click Get-Nibble.exe. If Windows shows “Windows protected your PC”, continue to the next step.'],
+  ['Click More info', 'In the blue SmartScreen box, click More info and check the app name says Get-Nibble.exe.'],
+  ['Click Run anyway', 'Click Run anyway. Nibble installs and your pet lands on the desktop about a minute later.'],
+];
+const MAC_STEPS = [
+  ['Move Nibble to Applications', 'Open Nibble.dmg and drag Nibble into the Applications folder.'],
+  ['Open it once', 'Open Nibble from Applications. If macOS says Apple cannot check it, click Done.'],
+  ['Allow it in Privacy & Security', 'Open System Settings, then Privacy & Security, scroll to Security and click Open Anyway next to Nibble.'],
+  ['Confirm', 'Enter your password and click Open. You only need to do this once.'],
 ];
 
 export function generateMetadata() {
@@ -19,7 +33,7 @@ export function generateMetadata() {
 export default function InstallHelp() {
   return (
     <LegalPage title="Installing Nibble: if Windows or your Mac blocks it" updated={`for version ${release.version}`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson([faqLd(HELP_QA), crumbsLd([['Install help', SITE + '/install-help']])]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson([faqLd(HELP_QA), stepsLd('How to install Nibble when Windows SmartScreen blocks it', WIN_STEPS, { totalTime: 'PT2M' }), stepsLd('How to open Nibble when macOS Gatekeeper blocks it', MAC_STEPS, { totalTime: 'PT2M' }), crumbsLd([['Install help', SITE + '/install-help']])]) }} />
       <p>Nibble is new and made by a small team, so Windows and macOS don’t recognise it yet. The first time you install it, your computer may warn you or stop it. That’s normal for new apps. The steps below allow <b>only Nibble</b> and keep the rest of your computer protected. You only need to do this once.</p>
       <p>Nibble is free, has no ads, and every file is checked (SHA-256) before it’s installed. Only download it from <b>meetnibble.com</b>.</p>
 

@@ -33,6 +33,20 @@ export function Rise({ text, as: Tag = 'h1', className }) {
   );
 }
 
+// the top of an inner page: breadcrumb, one keyword-led H1 and a short answer-first intro
+export function PageHero({ crumb, title, intro, children }) {
+  return (
+    <header className="lp-ph">
+      <div className="lp-wrap">
+        <nav className="lp-crumbs" aria-label="Breadcrumb"><a href="/">Nibble</a><span aria-hidden>›</span><span>{crumb}</span></nav>
+        <h1>{title}</h1>
+        {intro && <p className="lp-ph-intro">{intro}</p>}
+        {children}
+      </div>
+    </header>
+  );
+}
+
 export function Head({ kicker, title, sub, center }) {
   return (
     <header className={'lp-head' + (center ? ' center' : '')} data-reveal>
@@ -265,7 +279,7 @@ export function CrewSection() {
   return (
   <section className="lp-sec" id="crew">
     <div className="lp-wrap">
-      <Head kicker="Meet the crew" title="Pick a pet, then drop it on the demo." sub="Every character has its own walk, special move and voice. Choose one here and it lands on the desktop above." />
+      <Head kicker="Meet the crew" title="Pick a pet and see it move." sub="Every character has its own walk, special move and voice. Choose one to preview it." />
       <div className="lp-panel" data-reveal><CharacterSelect /></div>
       <div className="lp-split">
         <div className="lp-panel" data-reveal>

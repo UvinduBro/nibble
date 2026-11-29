@@ -2,6 +2,7 @@ import { Story, Team } from '../../components/About';
 import { pageMetadata } from '../../lib/seo';
 import { orgLd, crumbsLd, ldJson, SITE, ONE_LINER } from '../../lib/facts';
 import '../landing.css';
+import { SiteHeader, SiteFooter } from '../../components/landing/HomeParts';
 
 export function generateMetadata() {
   return pageMetadata('about', '/about');
@@ -16,11 +17,7 @@ export default function AboutPage() {
         orgLd(),
         crumbsLd([['About', SITE + '/about']]),
       ]) }} />
-      <header className="lp-nav">
-        <a href="/" className="lp-brand"><img src="/logo.svg" alt="" width={34} height={34} />nibble</a>
-        <nav className="lp-links" aria-label="Site"><a href="/">Home</a><a href="/features">Features</a><a href="/download">Download</a><a href="/about" aria-current="page">About</a><a href="/contact">Contact</a></nav>
-        <div className="lp-nav-end"><a href="/app" className="lp-link">Sign in</a><a href="/download" className="lp-btn sm">Download</a></div>
-      </header>
+      <SiteHeader />
 
       <main className="lp-aboutpage">
         <section className="lp-sec">
@@ -70,7 +67,7 @@ export default function AboutPage() {
         </section>
       </main>
 
-      <footer className="lp-foot"><div className="lp-wrap lp-foot-base">© {new Date().getFullYear()} Nibble · Made in Colombo, Sri Lanka · Operated by Entryly Solutions LLC · <a href="/about">About</a> · <a href="/pricing">Pricing</a> · <a href="/refunds">Refunds</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a></div></footer>
+      <SiteFooter />
     </div>
   );
 }

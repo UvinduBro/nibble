@@ -5,14 +5,14 @@ const PEOPLE = [
     role: 'Concept, design & code',
     img: '/team/uvindu.jpg',
     tag: 'creator',
-    social: { linkedin: 'https://www.linkedin.com/', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/' },
+    social: {}, // add real profile links only (e.g. linkedin: 'https://www.linkedin.com/in/…')
   },
   {
     name: 'Wageesha Ruvangi',
     role: 'Behind the project',
     img: '/team/wageesha.jpg',
     tag: 'co-creator',
-    social: { linkedin: 'https://www.linkedin.com/', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/' },
+    social: {}, // add real profile links only (e.g. linkedin: 'https://www.linkedin.com/in/…')
   },
 ];
 
@@ -56,13 +56,13 @@ export function Team() {
           <div className="about-body">
             <h3>{p.name}</h3>
             <span className="about-role">{p.role}</span>
-            <div className="about-social">
+            {Object.keys(p.social).length > 0 && <div className="about-social">
               {Object.keys(p.social).map((k) => (
                 <a key={k} href={p.social[k]} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} on ${LABEL[k]}`} title={LABEL[k]}>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d={ICONS[k]} /></svg>
                 </a>
               ))}
-            </div>
+            </div>}
           </div>
         </article>
       ))}

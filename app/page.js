@@ -78,6 +78,7 @@ export default async function Home() {
         </div>
         <div className="lp-wrap hx-hero-in">
           <a href="/download" className="lp-pill"><span className="chip is-new">New</span>Now on the Microsoft Store<span className="pv"> · v{release.version}</span></a>
+          <p className="hx-brand rise-sub">Meet Nibble 👋</p>
           <Rise text="Free desktop pet for Windows and Mac" />
           <p className="hx-lead rise-sub">A cute pet lives on your screen and keeps you company. Add your friends and your pets can talk, hug and listen to music together.</p>
           <div className="rise-sub"><StoreBadges center /></div>
@@ -89,7 +90,7 @@ export default async function Home() {
       </section>
 
       {/* ---------- 1. lives on your desktop ---------- */}
-      <Row id="desktop" tint="mint" title="It lives on your desktop."
+      <Row id="desktop" tint="mint" title="A desktop pet that walks on your windows."
         text="Your pet walks along the top of your windows while you work. Drag a window and it rides along."
         points={['Naps when you step away, wakes up when you’re back', 'Click it for hearts, double-click for a backflip', 'Pick it up and throw it. It bounces.']}
         link={['/features', 'See everything it does']}>
@@ -151,7 +152,7 @@ export default async function Home() {
       </Row>
 
       {/* ---------- 5. reminders ---------- */}
-      <Row id="reminders" tint="butter" title="Gentle reminders, from your pet."
+      <Row id="reminders" tint="butter" title="Break reminders from your desktop pet."
         text="Your pet taps you when it’s time for a break, a glass of water or a deadline. No pop-up alarms."
         points={['Stretch, water and eye-rest reminders', 'Add your own deadlines and to-dos', 'Turn any of them off in one click']}
         link={['/features', 'More about reminders']}>
@@ -166,7 +167,7 @@ export default async function Home() {
       </Row>
 
       {/* ---------- 6. make it yours ---------- */}
-      <Row id="looks" flip tint="peach" title="Make it yours."
+      <Row id="looks" flip tint="peach" title="Dress up your desktop pet."
         text="Choose from 12 animals, the original Nibble or an anime crew of 8. Then dress it up in any colour."
         points={['Cats, foxes, penguins, bunnies and more', 'Hoodies, suits, dresses, scarves and crowns', 'Every pet has its own walk and special move']}
         link={['/pets', 'Meet all the pets']}>

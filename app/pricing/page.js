@@ -3,7 +3,8 @@ import Seller from '../../components/landing/Seller';
 import { pageMetadata } from '../../lib/seo';
 import { getPlan } from '../../lib/billing';
 import PriceCards, { planView } from '../../components/landing/PriceCards';
-import { REFUND_DAYS, SELLER, ldJson, crumbsLd } from '../../lib/facts';
+import { REFUND_DAYS, SELLER, ldJson, crumbsLd, appLd } from '../../lib/facts';
+import { buyable } from '../../lib/premium';
 
 // the plan comes from config/premium; cached for 5 minutes so the page stays fast and cheap
 export const revalidate = 300;
@@ -18,7 +19,7 @@ export default async function Pricing() {
   const { shown } = planView(plan);
   return (
     <LegalPage title="Pricing" wide>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(crumbsLd([['Pricing', 'https://meetnibble.com/pricing']])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson([crumbsLd([['Pricing', 'https://meetnibble.com/pricing']]), appLd([], plan.enabled ? buyable(plan) : [])]) }} />
       <p>Nibble is free, with no ads. {plan.name} is an optional subscription that adds a few extras and helps keep Nibble free for everyone.</p>
 
       <PriceCards plan={plan} />

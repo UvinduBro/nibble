@@ -39,16 +39,29 @@ export function Blocks({ blocks, cta }) {
       );
     }
     if (t === 'qa') {
+      // real question headings (h3) with the answer right under them: what answer engines lift
       return (
-        <section key={i} className="bl-qa" aria-label="Questions">
+        <section key={i} className="bl-qa" aria-labelledby="questions">
           <h2 id="questions">Quick questions</h2>
           {b[1].map(([q, a]) => (
-            <details key={q} open>
-              <summary>{q}</summary>
+            <div key={q} className="bl-q">
+              <h3>{q}</h3>
               <p><Inline text={a} /></p>
-            </details>
+            </div>
           ))}
         </section>
+      );
+    }
+    if (t === 'table') {
+      const [, head, rows, caption] = b;
+      return (
+        <div key={i} className="bl-table-wrap">
+          <table className="bl-table">
+            {caption && <caption>{caption}</caption>}
+            <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => (k === 0 ? <th key={k} scope="row"><Inline text={c} /></th> : <td key={k}><Inline text={c} /></td>))}</tr>)}</tbody>
+          </table>
+        </div>
       );
     }
     if (t === 'cta') return <div key={i}>{cta}</div>;
