@@ -446,6 +446,11 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-11-29 Installers moved off meetnibble.com (Meta link block)
+- Facebook/Instagram refused meetnibble.com ("doesn't meet our Community Standards" in the Sharing Debugger). Likely cause: the domain served an .exe itself.
+- Site download buttons now link straight to GitHub Releases (`DL_WIN` / `DL_MAC` in lib/facts.js; StoreBadges, Sections). `/Get-Nibble.exe` now 302-redirects to the `win-setup` release asset (same SHA-256 624a5752…, 398,336 bytes), like `/Nibble.dmg` already did, so the domain never serves executable bytes. Old links and the desktop app's Update (net.fetch follows redirects) still work.
+- Owner: after deploy, re-run the Sharing Debugger and press "let us know" to request a review.
+
 ### 2026-11-29 SEO / AEO / GEO fixes from the audit (owner's report, 20/30)
 - One keyword-led H1 + answer-first intro on /features, /pets, /faq, /download, /contact (`PageHero` in HomeParts, with breadcrumb). /pets lists the real roster from lib/shop.js + lib/characters.js (12 animals, 9 classic, 8 anime); its meta no longer says only "12 animals".
 - Titles ≤ 60 with the template; home title "Meet Nibble: the free desktop pet app for Windows and Mac" + a visible "Meet Nibble 👋" line above the H1 (brand queries). Blog posts have `seo` (the <title>, shown as is). FAQ title no longer repeats Nibble. Home feature H2s carry "desktop pet".

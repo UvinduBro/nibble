@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import PetFigure, { useNibble } from './PetFigure';
 import release from '../public/version.json';
-import { MS_STORE } from '../lib/facts';
+import { MS_STORE, DL_WIN, DL_MAC } from '../lib/facts';
 
 const FEATURES = [
   { mood: 'walk', skin: 'ocean', t: 'Walks on every window', d: 'Window tops become platforms. It only uses the visible parts, skips anything covered by another window, and hops between them.' },
@@ -105,7 +105,7 @@ export function Download() {
               <span><b>Recommended</b>Installs and updates through the Microsoft Store. No security warnings.</span>
             </a>
             <p className="dl-or">or download the installer directly</p>
-            <a className="btn big" href="/Get-Nibble.exe" download="Get-Nibble.exe">⬇ Download Nibble {release.version} (.exe)</a>
+            <a className="btn big" href={DL_WIN}>⬇ Download Nibble {release.version} (.exe)</a>
             <p className="dl-meta">Windows 10 / 11 · 64-bit · installer + ~110 MB runtime · free</p>
             <div className="cmd">
               <span className="cmd-label">or paste into PowerShell · or grab the <a href="/install.cmd" download="Install Nibble.cmd"><u>.cmd script</u></a></span>
@@ -120,7 +120,7 @@ export function Download() {
           <div className="dl-cta">
             {mac && mac.ready && (
               <>
-                <a className="btn big" href="/Nibble.dmg">⬇ Download Nibble {mac.version} for Mac (.dmg)</a>
+                <a className="btn big" href={DL_MAC}>⬇ Download Nibble {mac.version} for Mac (.dmg)</a>
                 <p className="dl-meta">macOS 12 Monterey or newer · Apple silicon and Intel · {mac.size ? Math.round(mac.size / 1048576) + ' MB' : 'about 200 MB'} · free{mac.notarized ? ' · signed and notarized by Apple ✓' : ''}</p>
                 {!mac.notarized && <p className="dl-upd">First time only: macOS may say it can’t check Nibble. Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>}
               </>
