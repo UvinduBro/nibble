@@ -421,3 +421,26 @@ kbd { font-size: 12.5px; background: var(--card2); border: 1px solid rgba(255, 2
 .dl-store b { color: #7ee8c6; font-size: 14.5px; }
 .dl-or { margin: 4px 0 -2px; font-size: 13.5px; color: #6f857c; }
 body:has(.sa.webphone) .consent { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+/* Download panel on phones: the CTA column was wider than the card (long button text and the
+   store card didn't shrink), so it hung off both edges. Keep everything inside and stack it. */
+.dl-cta { min-width: 0; max-width: 100%; flex: 1 1 320px; }
+@media (max-width: 600px) {
+  .dl { padding: 20px 16px; border-radius: 22px; }
+  .dl-main { gap: 14px; }
+  .dl-cta { flex-basis: 100%; display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+  .dl-cta .btn.big { width: 100%; justify-content: center; white-space: normal; text-align: center; padding-left: 16px; padding-right: 16px; }
+  .dl-store { flex-direction: column; text-align: center; gap: 8px; padding: 14px; }
+  .dl-store span { align-items: center; }
+  .dl-or { margin: 14px 0 10px; }
+  .dl-meta { margin: 10px 0 4px; font-size: 12.5px; line-height: 1.5; }
+  .dl-upd { text-align: left; }
+  .dl-guide { display: flex; justify-content: center; width: 100%; margin-right: 0; white-space: normal; text-align: center; }
+  .dl-bottom { margin-top: 20px; gap: 12px; }
+  .dl-os button { padding: 8px 16px; }
+}
+@media (max-width: 600px) {
+  .lp-dl { margin-left: -14px; margin-right: -14px; }
+  .dl-os { margin-bottom: 6px; }
+  .dl-pets { margin-bottom: -6px; }
+}

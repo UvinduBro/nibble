@@ -266,7 +266,7 @@ export default function Desktop() {
             <div className="icons" onPointerDown={() => setFly(null)}>
               <button className="dicon" onDoubleClick={() => cmd('summon')} title="Double-click: call the pets"><AppIcon id="nibble" size="lg" /><span>Nibble</span></button>
               <button className="dicon" onDoubleClick={() => focusWin('notes')}><AppIcon id="notes" size="lg" /><span>todo.txt</span></button>
-              <a className="dicon" href="/install.cmd" download="Install Nibble.cmd"><AppIcon id="get" size="lg" /><span>Install Nibble.cmd</span></a>
+              <a className="dicon" href="/download"><AppIcon id="get" size="lg" /><span>Get Nibble</span></a>
             </div>
 
             {ordered.filter((w) => w.open && !w.min).map((w) => {

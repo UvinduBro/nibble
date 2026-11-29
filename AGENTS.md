@@ -449,6 +449,8 @@ Newest first. Add an entry for every piece of work.
 ### 2026-11-29 Installers moved off meetnibble.com (Meta link block)
 - Facebook/Instagram refused meetnibble.com ("doesn't meet our Community Standards" in the Sharing Debugger). Likely cause: the domain served an .exe itself.
 - Site download buttons now link straight to GitHub Releases (`DL_WIN` / `DL_MAC` in lib/facts.js; StoreBadges, Sections). `/Get-Nibble.exe` now 302-redirects to the `win-setup` release asset (same SHA-256 624a5752…, 398,336 bytes), like `/Nibble.dmg` already did, so the domain never serves executable bytes. Old links and the desktop app's Update (net.fetch follows redirects) still work.
+- Also: `/install.ps1`, `/install.cmd`, `/install.sh` on meetnibble.com (and www) 302 to the same path on `INSTALL_HOST` (nibblex.vercel.app, `lib/offDomain.js`, Host header based); nibblex keeps serving them (Setup.cs, main.js and install scripts use that host). Download panel no longer shows the PowerShell/Terminal commands or the .cmd link; Mac always offers the dmg (GitHub). The home "desktop" icon "Install Nibble.cmd" now opens /download. Install help shows its commands with the nibblex host.
+- Download panel on phones (≤600px): CTA column no longer hangs off the card (min-width 0, full-width stacked buttons, store card stacked), slimmer card padding, wider panel. Checked with Playwright at 360/375/390.
 - Owner: after deploy, re-run the Sharing Debugger and press "let us know" to request a review.
 
 ### 2026-11-29 SEO / AEO / GEO fixes from the audit (owner's report, 20/30)

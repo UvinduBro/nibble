@@ -72,20 +72,12 @@ export function Quotes() {
 }
 
 export function Download() {
-  const [origin, setOrigin] = useState('https://meetnibble.com');
   const [os, setOs] = useState('win');
-  const [copied, setCopied] = useState('');
   const [mac, setMac] = useState(null); // { ready, version, signed, notarized, size }
   useEffect(() => { fetch('/api/mac-release').then((r) => r.json()).then(setMac).catch(() => setMac({ ready: false })); }, []);
   useEffect(() => {
-    setOrigin(window.location.origin);
     if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setOs('mac');
   }, []);
-  const winCmd = `irm ${origin}/install.ps1 | iex`;
-  const macCmd = `curl -fsSL ${origin}/install.sh | bash`;
-  const copy = async (k, text) => {
-    try { await navigator.clipboard.writeText(text); setCopied(k); setTimeout(() => setCopied(''), 1800); } catch (_) {}
-  };
   return (
     <div className="dl reveal">
       <div className="dl-os" role="tablist">
@@ -107,30 +99,15 @@ export function Download() {
             <p className="dl-or">or download the installer directly</p>
             <a className="btn big" href={DL_WIN}>⬇ Download Nibble {release.version} (.exe)</a>
             <p className="dl-meta">Windows 10 / 11 · 64-bit · installer + ~110 MB runtime · free</p>
-            <div className="cmd">
-              <span className="cmd-label">or paste into PowerShell · or grab the <a href="/install.cmd" download="Install Nibble.cmd"><u>.cmd script</u></a></span>
-              <code>{winCmd}</code>
-              <button onClick={() => copy('win', winCmd)}>{copied === 'win' ? 'Copied ✓' : 'Copy'}</button>
-            </div>
             <p className="dl-upd">Already have Nibble? Download and run the installer again (or use <b>Update Nibble</b> in the tray menu). Your pets and settings stay.</p>
             <a className="btn ghost dl-guide" href="/install-help#windows">🛡️ Windows blocked it? Step-by-step help</a>
             <a className="btn ghost dl-guide" href="/Nibble-Reinstall-Guide.pdf" target="_blank" rel="noopener">📄 How to reinstall the latest version</a>
           </div>
         ) : (
           <div className="dl-cta">
-            {mac && mac.ready && (
-              <>
-                <a className="btn big" href={DL_MAC}>⬇ Download Nibble {mac.version} for Mac (.dmg)</a>
-                <p className="dl-meta">macOS 12 Monterey or newer · Apple silicon and Intel · {mac.size ? Math.round(mac.size / 1048576) + ' MB' : 'about 200 MB'} · free{mac.notarized ? ' · signed and notarized by Apple ✓' : ''}</p>
-                {!mac.notarized && <p className="dl-upd">First time only: macOS may say it can’t check Nibble. Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>}
-              </>
-            )}
-            <div className={'cmd' + (mac && mac.ready ? '' : ' cmd-big')}>
-              <span className="cmd-label">{mac && mac.ready ? 'or paste this into Terminal (no security prompt)' : <>Paste this into <b>Terminal</b> and press Return</>}</span>
-              <code>{macCmd}</code>
-              <button onClick={() => copy('mac', macCmd)}>{copied === 'mac' ? 'Copied ✓' : 'Copy'}</button>
-            </div>
-            {!(mac && mac.ready) && <p className="dl-meta">macOS 12 Monterey or newer · Apple silicon and Intel · ~110 MB runtime · free</p>}
+            <a className="btn big" href={DL_MAC}>⬇ Download Nibble {mac && mac.version ? mac.version + ' ' : ''}for Mac (.dmg)</a>
+            <p className="dl-meta">macOS 12 Monterey or newer · Apple silicon and Intel · {mac && mac.size ? Math.round(mac.size / 1048576) + ' MB' : 'about 200 MB'} · free{mac && mac.notarized ? ' · signed and notarized by Apple ✓' : ''}</p>
+            {!(mac && mac.notarized) && <p className="dl-upd">First time only: macOS may say it can’t check Nibble. Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>}
             <p className="dl-upd">Updates install from the menu bar icon (<b>Update Nibble</b>). Your pets and settings stay.</p>
             <a className="btn ghost dl-guide" href="/install-help#mac">🛡️ Mac blocked it, or says it’s damaged? Step-by-step help</a>
           </div>
@@ -151,17 +128,8 @@ export function Download() {
           </ol>
         ) : (
           <ol className="steps">
-            {mac && mac.ready ? (
-              <>
-                <li><b>Open Nibble.dmg</b> and drag <i>Nibble</i> onto <i>Applications</i>.</li>
-                <li><b>Open Nibble</b> from Applications (or Launchpad). {mac.notarized ? 'It’s signed and checked by Apple, so it opens straight away.' : <>First time only, if macOS says it can’t check it: System Settings → Privacy &amp; Security → Open Anyway. Says it’s damaged? See the <a href="/install-help#mac"><u>install help</u></a>.</>}</li>
-              </>
-            ) : (
-              <>
-                <li><b>Open Terminal:</b> press <i>⌘ Space</i>, type <i>Terminal</i> and press Return.</li>
-                <li><b>Paste the line above</b> and press Return. It downloads the runtime (Electron, ~110 MB, Apple-signed) from GitHub and checks its SHA-256, then puts <b>Nibble.app</b> in Applications.</li>
-              </>
-            )}
+            <li><b>Open Nibble.dmg</b> and drag <i>Nibble</i> onto <i>Applications</i>.</li>
+            <li><b>Open Nibble</b> from Applications (or Launchpad). {mac && mac.notarized ? 'It’s signed and checked by Apple, so it opens straight away.' : <>First time only, if macOS says it can’t check it: System Settings → Privacy &amp; Security → Open Anyway. Says it’s damaged? See the <a href="/install-help#mac"><u>install help</u></a>.</>}</li>
             <li><b>The pets drop onto your screen.</b> Nibble lives in the menu bar (top right), not the Dock.</li>
             <li><b>Say hi to friends:</b> click the Nibble icon in the menu bar (top right) → <i>Open Nibble Hub</i>, then sign in and add friends.</li>
             <li><b>Uninstall:</b> quit Nibble from the menu bar, then drag <i>Nibble</i> from Applications to the Bin.</li>

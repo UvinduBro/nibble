@@ -4,7 +4,7 @@ import { pageMetadata } from '../../lib/seo';
 import { crumbsLd, faqLd, ldJson, stepsLd, SITE } from '../../lib/facts';
 
 const HELP_QA = [
-  ['Windows says “Windows protected your PC”. How do I install Nibble?', 'Click More info, check it says Get-Nibble.exe, then click Run anyway. Or install with PowerShell: irm https://meetnibble.com/install.ps1 | iex'],
+  ['Windows says “Windows protected your PC”. How do I install Nibble?', 'Click More info, check it says Get-Nibble.exe, then click Run anyway. Or install with PowerShell: irm https://nibblex.vercel.app/install.ps1 | iex'],
   ['Microsoft Defender removed Nibble. What do I do?', 'Open Windows Security, go to Virus & threat protection, then Protection history, choose the Nibble entry and click Allow on device, then run the installer again.'],
   ['My Mac says Apple cannot check Nibble. How do I open it?', 'Open System Settings, then Privacy & Security, scroll to Security and click Open Anyway next to Nibble, then confirm with your password.'],
   ['My Mac says Nibble is damaged. What do I do?', 'Move Nibble to Applications, open Terminal and run: xattr -cr /Applications/Nibble.app, then open Nibble again.'],
@@ -68,7 +68,7 @@ export default function InstallHelp() {
       <h3>5. Install with PowerShell (works when the .exe is blocked)</h3>
       <ol>
         <li>Right-click <b>Start</b> → <b>Terminal</b> (or <b>Windows PowerShell</b>). No admin rights needed.</li>
-        <li>Paste this line and press Enter:<br /><code>irm https://meetnibble.com/install.ps1 | iex</code></li>
+        <li>Paste this line and press Enter:<br /><code>irm https://nibblex.vercel.app/install.ps1 | iex</code></li>
       </ol>
       <p>It downloads the same files, checks them, and installs Nibble to your user folder with Start menu and Desktop shortcuts.</p>
 
@@ -101,7 +101,7 @@ export default function InstallHelp() {
 
       <h3>3. Install with Terminal (no security prompts at all)</h3>
       <p>Paste this into <b>Terminal</b> and press Return. It downloads Apple’s own signed runtime, checks it, and puts Nibble in Applications:</p>
-      <p><code>curl -fsSL https://meetnibble.com/install.sh | bash</code></p>
+      <p><code>curl -fsSL https://nibblex.vercel.app/install.sh | bash</code></p>
 
       <h3>4. Pets don’t show up, or Nibble opened but nothing happened</h3>
       <ul>
