@@ -446,6 +446,9 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-11-29 New Google Tag Manager container
+- Analytics.js now loads **GTM-PN2PP5QN** (replaces GTM-MD7276HC; `NEXT_PUBLIC_GTM_ID` still overrides). Same behaviour: only after the cookie banner OK, never in /hub, /admin, /link, /m.
+
 ### 2026-11-29 SEO / AEO / GEO fixes from the audit (owner's report, 20/30)
 - One keyword-led H1 + answer-first intro on /features, /pets, /faq, /download, /contact (`PageHero` in HomeParts, with breadcrumb). /pets lists the real roster from lib/shop.js + lib/characters.js (12 animals, 9 classic, 8 anime); its meta no longer says only "12 animals".
 - Titles ≤ 60 with the template; home title "Meet Nibble: the free desktop pet app for Windows and Mac" + a visible "Meet Nibble 👋" line above the H1 (brand queries). Blog posts have `seo` (the <title>, shown as is). FAQ title no longer repeats Nibble. Home feature H2s carry "desktop pet".

@@ -1,11 +1,11 @@
 'use client';
-// Google Tag Manager (GTM-MD7276HC: Google Analytics is set up inside the container), only after the
+// Google Tag Manager (GTM-PN2PP5QN since 2026-11-29 (was GTM-MD7276HC); Google Analytics is set up inside the container), only after the
 // visitor agrees (consent saved in this browser). A plain GA4 id (NEXT_PUBLIC_GA_ID) still works too.
 // Never runs in the desktop Hub, the phone app, admin or the sign-in bridge.
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-MD7276HC';
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-PN2PP5QN';
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || '';
 const KEY = 'nibble-consent';
 const SKIP = /^\/(hub|admin|link|m)(\/|$)/;
