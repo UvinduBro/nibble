@@ -446,6 +446,11 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-11-30 Admin: Firebase spikes + Google Analytics
+- `lib/usage.js`: token cache per scope (`accessToken(key, scope)` exported); `series()` takes a step (900 s / 3600 s / 86400 s) and gauges (ALIGN_MAX). `getUsage` now also returns `fine` (24 h every 15 min), `month` (30 days per day), `spikes` / `weekSpikes` (`findSpikes`: ≥3× median and ≥300 per 15 min / ≥1500 per hour), `live` (snapshot_listeners + active_connections, optional).
+- `lib/ga.js` + `GET /api/admin/analytics?days=7|28|90` (admins only, 5-min cache): GA4 Data API (`batchRunReports` + `runRealtimeReport`) with the same GCP_USAGE_KEY service account, scope analytics.readonly. Needs env `GA_PROPERTY_ID` (numeric), the Google Analytics Data API turned on, and the service-account email added as Viewer on the GA4 property. The tab shows these steps until it works.
+- AdminApp: `LineChart` (SVG, hover, spike dots, free-limit line), `UsageDetail` (24 h chart, spike list, live connections, 30 days), `AnalyticsTab` (KPIs vs previous period, realtime, daily chart, pages, channels, sources, countries, devices, browsers, events, landing pages). New nav item "Google Analytics" under Insights. Tested in fake mode with mocked API responses; live Google calls untestable from the sandbox.
+
 ### 2026-11-29 New Google Tag Manager container
 - Analytics.js now loads **GTM-PN2PP5QN** (replaces GTM-MD7276HC; `NEXT_PUBLIC_GTM_ID` still overrides). Same behaviour: only after the cookie banner OK, never in /hub, /admin, /link, /m.
 

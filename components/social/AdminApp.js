@@ -783,6 +783,43 @@ function ReportsTab({ social, users, toast, go, setOpenUid, reply }) {
 
 // ---------- Firebase usage: real numbers from Cloud Monitoring + controls that use less ----------
 const fmtN = (n) => Math.round(n || 0).toLocaleString();
+
+// A small multi-series line chart (SVG). series: [{ key, label, color }], rows: [{ t|label, [key]: n }]
+// marks: [{ i, key }] → a dot on that point (spikes). Hover a column for the exact numbers.
+function LineChart({ rows, series, height = 180, fmtX, marks = [], limit }) {
+  const [hover, setHover] = useState(-1);
+  if (!rows || !rows.length) return <p className="sa-empty">Nothing recorded yet.</p>;
+  const W = 640, H = height, P = { l: 44, r: 10, t: 10, b: 22 };
+  const max = Math.max(1, limit || 0, ...rows.flatMap((r) => series.map((s) => r[s.key] || 0)));
+  const x = (i) => P.l + (rows.length === 1 ? 0 : (i / (rows.length - 1)) * (W - P.l - P.r));
+  const y = (v) => H - P.b - ((v || 0) / max) * (H - P.t - P.b);
+  const ticks = [0, 0.5, 1].map((k) => Math.round(max * k));
+  const every = Math.max(1, Math.ceil(rows.length / 6));
+  const hv = hover >= 0 ? rows[hover] : null;
+  return (
+    <div className="us-line">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={series.map((s) => s.label).join(', ')} onMouseLeave={() => setHover(-1)}>
+        {ticks.map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="us-grid" /><text x={P.l - 6} y={y(t) + 4} textAnchor="end" className="us-ax">{t >= 1000 ? Math.round(t / 100) / 10 + 'k' : t}</text></g>)}
+        {limit ? <><line x1={P.l} x2={W - P.r} y1={y(limit)} y2={y(limit)} stroke={C.coral} strokeDasharray="4 4" /><text x={W - P.r} y={y(limit) - 4} textAnchor="end" className="us-ax" fill={C.coral}>free limit</text></> : null}
+        {series.map((s) => (
+          <g key={s.key}>
+            <path d={rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r[s.key]).toFixed(1)}`).join('')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
+            <path d={`M${x(0)},${H - P.b}` + rows.map((r, i) => `L${x(i).toFixed(1)},${y(r[s.key]).toFixed(1)}`).join('') + `L${x(rows.length - 1)},${H - P.b}Z`} fill={s.color} opacity="0.08" />
+          </g>
+        ))}
+        {marks.map((m) => rows[m.i] && <circle key={m.i + m.key} cx={x(m.i)} cy={y(rows[m.i][m.key])} r="5" fill={C.coral} stroke="#fff" strokeWidth="1.5"><title>Spike</title></circle>)}
+        {rows.map((r, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="us-ax">{fmtX(r)}</text> : null))}
+        {hv && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} className="us-cursor" />}
+        {rows.map((r, i) => <rect key={i} x={x(i) - (W - P.l - P.r) / rows.length / 2} y={0} width={(W - P.l - P.r) / rows.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />)}
+      </svg>
+      <div className="us-line-key">
+        {hv ? <><b>{fmtX(hv, true)}</b>{series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label} {fmtN(hv[s.key])}</span>)}</>
+          : series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
+      </div>
+    </div>
+  );
+}
+
 function Meter({ label, used, limit, color }) {
   const pct = limit ? Math.min(100, (used / limit) * 100) : 0;
   const tone = pct >= 90 ? C.coral : pct >= 70 ? C.yellow : color;
@@ -814,6 +851,60 @@ function Countdown({ at }) {
   const left = Math.max(0, at - Date.now());
   const h = Math.floor(left / 3600_000), m = Math.floor((left % 3600_000) / 60_000);
   return <>{h}h {m}m <small>({new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} your time)</small></>;
+}
+
+
+const tShort = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const METRIC_LABEL = { reads: 'reads', writes: 'writes', deletes: 'deletes' };
+function UsageDetail({ u }) {
+  const fine = u.fine || [];
+  const marks = (u.spikes || []).map((sp) => ({ i: fine.findIndex((r) => r.t === sp.t), key: sp.metric })).filter((m) => m.i >= 0);
+  const spikes = [...(u.spikes || []).map((x) => ({ ...x, when: 'last 24 h' })), ...(u.weekSpikes || []).filter((w) => !(u.spikes || []).some((x) => Math.abs(x.t - w.t) < 3600_000)).map((x) => ({ ...x, when: 'this week' }))].slice(0, 12);
+  const live = u.live || {};
+  return (
+    <>
+      <div className="sa-card">
+        <h3>⚡ Last 24 hours, every 15 minutes <small>red dots = spikes</small></h3>
+        <LineChart rows={fine} marks={marks} fmtX={(r, long) => (long ? new Date(r.t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : new Date(r.t).toLocaleTimeString([], { hour: 'numeric' }))}
+          series={[{ key: 'reads', label: 'Reads', color: C.mint }, { key: 'writes', label: 'Writes', color: C.cyan }, { key: 'deletes', label: 'Deletes', color: C.violet }]} />
+      </div>
+      <div className="ad-grid2">
+        <div className="sa-card">
+          <h3>🚨 Spikes <small>3× the usual level or more</small></h3>
+          {!spikes.length && <p className="sa-empty">No spikes. Usage is steady 👍</p>}
+          {spikes.map((x) => (
+            <div key={x.metric + x.t} className="us-spike">
+              <span className="us-spike-n" style={{ color: x.metric === 'reads' ? C.mint : x.metric === 'writes' ? C.cyan : C.violet }}>{fmtN(x.n)}</span>
+              <span><b>{METRIC_LABEL[x.metric]}</b> in {x.when === 'last 24 h' ? '15 min' : 'one hour'}{x.x ? ` · ${x.x}× usual` : ''}<small>{new Date(x.t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span>
+            </div>
+          ))}
+          <p className="sa-sub" style={{ marginTop: 8 }}>A spike usually means many people opened the app at once, a big group chat, or something stuck in a loop. Saver mode below halves the steady load.</p>
+        </div>
+        <div className="sa-card">
+          <h3>🔌 Live connections</h3>
+          {live.listeners || live.connections ? (
+            <>
+              <div className="us-live">
+                {live.connections && <div><b>{fmtN(live.connections.now)}</b><small>open connections now</small><em>peak {fmtN(live.connections.max)} today</em></div>}
+                {live.listeners && <div><b>{fmtN(live.listeners.now)}</b><small>live listeners now</small><em>peak {fmtN(live.listeners.max)} today</em></div>}
+              </div>
+              <LineChart rows={(live.listeners || live.connections).points.map((p, i) => ({ t: p.t, listeners: live.listeners ? (live.listeners.points[i] || {}).n : 0, connections: live.connections ? (live.connections.points[i] || {}).n : 0 }))} height={140}
+                fmtX={(r, long) => (long ? tShort(r.t) : new Date(r.t).toLocaleTimeString([], { hour: 'numeric' }))}
+                series={[...(live.listeners ? [{ key: 'listeners', label: 'Listeners', color: C.pink }] : []), ...(live.connections ? [{ key: 'connections', label: 'Connections', color: C.yellow }] : [])]} />
+              <p className="sa-sub">Each open app keeps a few listeners. The Spark plan allows up to 100 connections at once.</p>
+            </>
+          ) : <p className="sa-empty">Google hasn’t reported connection numbers yet.</p>}
+        </div>
+      </div>
+      {u.month && u.month.length > 1 && (
+        <div className="sa-card">
+          <h3>📅 Last 30 days <small>reads per day against the free {fmtN(u.limits.reads)}</small></h3>
+          <LineChart rows={u.month} limit={u.limits.reads} fmtX={(r) => new Date(r.day + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' })}
+            series={[{ key: 'reads', label: 'Reads', color: C.mint }, { key: 'writes', label: 'Writes', color: C.cyan }]} />
+        </div>
+      )}
+    </>
+  );
 }
 
 function UsageTab({ social, state, users, toast }) {
@@ -867,6 +958,7 @@ function UsageTab({ social, state, users, toast }) {
               <p className="sa-sub" style={{ marginTop: 8 }}>Red days went over the free {fmtN(u.limits.reads)} reads.</p>
             </div>
           </div>
+          {u.fine && <UsageDetail u={u} />}
         </>
       )}
       {(!u || !u.configured || u.error) && (
@@ -916,6 +1008,79 @@ function UsageTab({ social, state, users, toast }) {
         </form>
         <p className="sa-sub" style={{ marginTop: 10 }}>Games are single-player, so they only write when points are earned. To switch single games off, use Games &amp; points → Each game.</p>
       </div>
+    </>
+  );
+}
+
+
+// ---------- Google Analytics (GA4 Data API through /api/admin/analytics) ----------
+const pctChange = (c, p) => (p ? Math.round(((c - p) / p) * 100) : null);
+const fmtDur = (s) => `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+function GaKpi({ label, k, fmt = fmtN }) {
+  if (!k) return null;
+  const ch = pctChange(k.cur, k.prev);
+  return (
+    <div className="ga-kpi">
+      <small>{label}</small>
+      <b>{fmt(k.cur)}</b>
+      {ch !== null && <em className={ch >= 0 ? 'up' : 'down'}>{ch >= 0 ? '▲' : '▼'} {Math.abs(ch)}% <span>vs previous</span></em>}
+    </div>
+  );
+}
+function AnalyticsTab({ social }) {
+  const [days, setDays] = useState(28);
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = (n = days) => { setBusy(true); setErr(''); social.admin.analytics(n).then((x) => { setD(x); if (x.error) setErr(x.error); }).catch((e) => setErr(niceError(e))).finally(() => setBusy(false)); };
+  useEffect(() => { load(days); }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) load(); }, 5 * 60_000); return () => clearInterval(t); }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ok = d && d.configured && !d.error;
+  const bars = (list, color, unit) => <HBars rows={(list || []).map((r) => ({ label: r.label || '(not set)', value: r.value, color }))} unit={unit} />;
+  return (
+    <>
+      <div className="sa-card">
+        <h3>📊 Google Analytics {busy && <small>loading…</small>}
+          <span className="ga-range">{[7, 28, 90].map((n) => <button key={n} className={'btn small' + (days === n ? '' : ' ghost')} onClick={() => setDays(n)}>{n} days</button>)}</span>
+        </h3>
+        {ok && <p className="sa-sub">meetnibble.com · property {d.property} · updated {new Date(d.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Only visitors who tap OK on the cookie banner are counted.</p>}
+        {err && <p className="sa-sub" style={{ color: C.coral }}>{err}</p>}
+        {d && (!d.configured || d.error) && !d.local && (
+          <ol className="us-steps">
+            <li>In Google Analytics → Admin → <b>Property details</b>, copy the <b>Property ID</b> (numbers only){d.property ? <> · now set to <code>{d.property}</code></> : ''}. Add it in Vercel → nibble → Settings → Environment Variables as <code>GA_PROPERTY_ID</code> and redeploy (or send it to the team).</li>
+            <li>Turn on the <a className="sa-link" href="https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com" target="_blank" rel="noreferrer">Google Analytics Data API</a> in the same Google Cloud project as the usage key.</li>
+            <li>In Google Analytics → Admin → <b>Property access management</b> → <b>+</b> → Add users: add <code>{d.email || 'the usage service account email'}</code> with the <b>Viewer</b> role (untick “Notify”).</li>
+          </ol>
+        )}
+        {d && d.local && <p className="sa-sub">Google Analytics shows on the real site (not in local test mode).</p>}
+      </div>
+      {ok && (
+        <>
+          <div className="ga-kpis">
+            {d.realtime && <div className="ga-kpi live"><small>Right now</small><b>{fmtN(d.realtime.users)}</b><em className="up"><i className="ga-dot" /> active in the last 30 min</em></div>}
+            <GaKpi label="Users" k={d.kpi.activeUsers} />
+            <GaKpi label="New users" k={d.kpi.newUsers} />
+            <GaKpi label="Sessions" k={d.kpi.sessions} />
+            <GaKpi label="Page views" k={d.kpi.screenPageViews} />
+            <GaKpi label="Engagement rate" k={d.kpi.engagementRate} fmt={(v) => Math.round(v * 100) + '%'} />
+            <GaKpi label="Avg. session" k={d.kpi.averageSessionDuration} fmt={fmtDur} />
+          </div>
+          <div className="sa-card">
+            <h3>📈 Every day <small>last {d.days} days</small></h3>
+            <LineChart rows={d.daily} fmtX={(r, long) => new Date(r.day + 'T12:00:00').toLocaleDateString([], long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' })}
+              series={[{ key: 'views', label: 'Page views', color: C.violet }, { key: 'sessions', label: 'Sessions', color: C.cyan }, { key: 'users', label: 'Users', color: C.mint }]} />
+          </div>
+          <div className="ad-grid2">
+            <div className="sa-card"><h3>📄 Top pages <small>page views</small></h3>{bars(d.pages, C.violet)}</div>
+            <div className="sa-card"><h3>🧭 How people found Nibble <small>sessions</small></h3>{bars(d.channels, C.cyan)}<h3 style={{ marginTop: 18 }}>🔗 Top sources</h3>{bars(d.sources, C.cyan)}</div>
+            <div className="sa-card"><h3>🌍 Countries <small>users</small></h3>{bars(d.countries, C.mint)}</div>
+            <div className="sa-card"><h3>📱 Devices <small>users</small></h3>{bars(d.devices, C.pink)}<h3 style={{ marginTop: 18 }}>🧩 Browsers</h3>{bars(d.browsers, C.pink)}</div>
+            <div className="sa-card"><h3>🎯 Events <small>sign-ups, downloads, forms…</small></h3>{bars(d.events, C.yellow)}</div>
+            <div className="sa-card"><h3>🚪 Landing pages <small>sessions</small></h3>{bars(d.landing, C.violet)}</div>
+          </div>
+          {d.realtime && d.realtime.screens.length > 0 && <div className="sa-card"><h3>🟢 What people are looking at right now</h3>{bars(d.realtime.screens, C.mint)}</div>}
+        </>
+      )}
     </>
   );
 }
@@ -1804,7 +1969,8 @@ const NAV = [
     ['overview', 'Overview', '📊', 'How Nibble is doing right now: people online, sign-ups, versions and activity.', ['Click any number to jump to the matching list.', 'Numbers are live while this tab is open; it pauses after 3 minutes in the background to save Firebase reads.']],
     ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, reset their look, adjust points or suspend them.', ['Search by username, pet name or UID.', 'Click a person to open their details on the right.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
     ['games', 'Games & points', '🎮', 'The points economy and mini games: switch games on or off and set daily limits.', ['Turning a game off hides it for everyone straight away.', 'Points can’t be bought, only earned, so keep daily limits fair.']],
-    ['usage', 'Firebase usage', '📈', 'Today’s Firestore reads and writes against the free daily limits, and switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
+    ['usage', 'Firebase usage', '📈', 'Firestore reads, writes and deletes against the free daily limits: today, every 15 minutes, spikes, live connections and the last 30 days. Plus switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Red dots on the 24-hour chart are spikes: 3× the usual level or more.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
+    ['analytics', 'Google Analytics', '🌐', 'Website visitors from Google Analytics: people right now, users, sessions, top pages, where visitors come from, countries, devices and events.', ['Only visitors who tap OK on the cookie banner are counted.', 'Compare 7, 28 or 90 days; the arrows compare with the period before.']],
   ]],
   ['Inbox', [
     ['reviews', 'Reviews', '⭐', 'Reviews people write in the app. Nothing shows on the website until you approve it.', ['Approve honest reviews, good or bad: a mix of ratings looks more trustworthy than only 5 stars.', 'Hide spam or anything rude; you can’t change someone’s words or stars.', 'Feature a few great ones to show them first. Replies show under the review.']],
@@ -1940,6 +2106,7 @@ function Dashboard({ social, state }) {
         {users && tab === 'stripe' && <StripeAdmin social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
         {users && tab === 'premium' && <PremiumTab social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
         {users && tab === 'usage' && <UsageTab social={social} state={state} users={list} toast={toast} />}
+        {tab === 'analytics' && <AnalyticsTab social={social} />}
         {tab === 'announce' && <Announce social={social} state={state} history={history} toast={toast} />}
         {users && tab === 'settings' && <SettingsTab social={social} state={state} users={list} banned={banned} history={history} latest={latest} toast={toast} setOpenUid={setOpenUid} go={go} />}
       </main>
