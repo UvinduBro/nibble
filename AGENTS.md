@@ -446,6 +446,13 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-12-01 Voice notes in private chats and groups
+- `lib/voice.js`: `startRecording` (MediaRecorder, Opus 24 kbps, ≤60 s, live level → 40-bar waveform as chars 0-9a-v), `cleanVoice`, `VOICE_FX` pet voices (n normal, s squeaky ×1.45, d deep ×0.72) applied at playback (playbackRate, preservesPitch off), so the file is the real voice.
+- `components/social/Voice.js`: `VoiceButton` (mic → recorder above the chat bar: timer, live waveform, voice chips, Stop → preview, Send) and `VoiceView` (play/pause, seekable waveform, time left, voice emoji; one plays at a time). Used in Messages (SocialApp) and group Chat (Groups.js).
+- `social.uploadVoice(clip, fx)` → Firebase Storage `voice/<uid>/<random>.<ext>` (≤1 MB). `social.send(..., gif, voice)` / `groups.send(..., gif, voice)`; message field `voice {u,d,w,fx}`; text '' with a voice. Push + pet text "sent you a voice note 🎤".
+- Rules: `okVoice` in firestore.rules (inbox both creates + group msgs); storage.rules `voice/{uid}/{name}`. next.config Permissions-Policy now `microphone=(self)`.
+- Phone app (Flutter WebView) can play but not record: needs RECORD_AUDIO / NSMicrophoneUsageDescription + WebView permission handling in an app update. Files are not deleted when messages expire: add a Storage lifecycle rule (delete `voice/` after 2 days).
+
 ### 2026-11-30 Admin: Firebase spikes + Google Analytics
 - `lib/usage.js`: token cache per scope (`accessToken(key, scope)` exported); `series()` takes a step (900 s / 3600 s / 86400 s) and gauges (ALIGN_MAX). `getUsage` now also returns `fine` (24 h every 15 min), `month` (30 days per day), `spikes` / `weekSpikes` (`findSpikes`: ≥3× median and ≥300 per 15 min / ≥1500 per hour), `live` (snapshot_listeners + active_connections, optional).
 - `lib/ga.js` + `GET /api/admin/analytics?days=7|28|90` (admins only, 5-min cache): GA4 Data API (`batchRunReports` + `runRealtimeReport`) with the same GCP_USAGE_KEY service account, scope analytics.readonly. Needs env `GA_PROPERTY_ID` (numeric), the Google Analytics Data API turned on, and the service-account email added as Viewer on the GA4 property. The tab shows these steps until it works.

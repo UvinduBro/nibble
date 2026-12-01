@@ -17,6 +17,15 @@ service cloud.firestore {
         && d.gif.p in ['k', 'g'] && d.gif.id is string && d.gif.id.matches('^[A-Za-z0-9_-]{1,80}$')
         && d.gif.w is int && d.gif.h is int && d.gif.w >= 1 && d.gif.w <= 2000 && d.gif.h >= 1 && d.gif.h <= 2000);
     }
+    // a voice note: a Firebase Storage link under voice/, its length (s), waveform and pet voice
+    function okVoice(d) {
+      return !('voice' in d) || (d.voice is map && d.voice.keys().hasOnly(['u', 'd', 'w', 'fx'])
+        && d.voice.u is string && d.voice.u.size() <= 500
+        && d.voice.u.matches('^https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/voice%2F[A-Za-z0-9_-]{1,64}%2F[A-Za-z0-9]{20,40}[.](webm|ogg|m4a|mp4)[?].*$')
+        && d.voice.d is int && d.voice.d >= 1 && d.voice.d <= 60
+        && d.voice.w is string && d.voice.w.matches('^[0-9a-v]{0,48}$')
+        && d.voice.fx in ['n', 's', 'd']);
+    }
     // `owner` lists the caller as a friend
     function isFriendOf(owner) { return exists(/databases/$(database)/documents/users/$(owner)/friends/$(me())); }
     // admin = a doc exists at admins/{your uid} (add it by hand in the Firebase console)
@@ -287,17 +296,17 @@ service cloud.firestore {
         );
       allow delete: if signedIn() && (resource.data.owner == me() || isAdmin());
 
-      // group chat: members only, text only, gone after 24 hours (exp is checked by the app; any member
+      // group chat: members only, text / GIF / voice note, gone after 24 hours (exp is checked by the app; any member
       // may delete expired messages, the owner may delete any)
       match /msgs/{mid} {
         function grp() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
         allow read: if signedIn() && me() in grp().members;
         allow create: if signedIn() && !isBanned() && me() in grp().members
-          && incoming().keys().hasOnly(['from', 'fromName', 'text', 'at', 'exp', 're', 'to', 'gif'])
-          && okReply(incoming()) && okGif(incoming())
+          && incoming().keys().hasOnly(['from', 'fromName', 'text', 'at', 'exp', 're', 'to', 'gif', 'voice'])
+          && okReply(incoming()) && okGif(incoming()) && okVoice(incoming())
           && (!('to' in incoming()) || (incoming().to is list && incoming().to.size() <= 20))
           && incoming().from == me() && incoming().fromName == myName()
-          && incoming().text is string && incoming().text.size() >= ('gif' in incoming() ? 0 : 1) && incoming().text.size() <= 200
+          && incoming().text is string && incoming().text.size() >= ('gif' in incoming() || 'voice' in incoming() ? 0 : 1) && incoming().text.size() <= 200
           && incoming().at == request.time
           && incoming().exp is int && incoming().exp > request.time.toMillis() && incoming().exp <= request.time.toMillis() + 90000000;
         allow delete: if signedIn() && (resource.data.from == me() || grp().owner == me()
@@ -593,15 +602,15 @@ service cloud.firestore {
     match /inbox/{uid}/items/{id} {
       allow read, delete: if signedIn() && uid == me();
       allow create: if signedIn() && !isBanned() && isFriendOf(uid)
-        && incoming().keys().hasOnly(['from', 'fromName', 'kind', 'text', 'at', 're', 'gif'])
-        && okReply(incoming()) && okGif(incoming())
+        && incoming().keys().hasOnly(['from', 'fromName', 'kind', 'text', 'at', 're', 'gif', 'voice'])
+        && okReply(incoming()) && okGif(incoming()) && okVoice(incoming())
         && incoming().from == me()
         && incoming().kind is string && incoming().kind.matches('^[a-z]{2,12}$')
         && shortText(incoming().get('text', ''), 80)
         && incoming().at == request.time;
       allow create: if signedIn() && !isBanned() && uid == me()
-        && incoming().keys().hasOnly(['from', 'fromName', 'kind', 'text', 'at', 're', 'to', 'ref', 'gif'])
-        && okReply(incoming()) && okGif(incoming())
+        && incoming().keys().hasOnly(['from', 'fromName', 'kind', 'text', 'at', 're', 'to', 'ref', 'gif', 'voice'])
+        && okReply(incoming()) && okGif(incoming()) && okVoice(incoming())
         && incoming().from == me() && incoming().kind == 'whisper'
         && incoming().to is string && exists(/databases/$(database)/documents/users/$(me())/friends/$(incoming().to))
         && incoming().ref is string && incoming().ref.size() <= 40

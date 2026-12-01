@@ -7,14 +7,15 @@ export default {
   poweredByHeader: false,
   async headers() {
     // safe defaults on every response: HTTPS only, no MIME sniffing, no framing by other sites
-    // (clickjacking), no plugins / <base> tricks, and no camera / mic / location access
+    // (clickjacking), no plugins / <base> tricks, no camera / location access, and the mic only for
+    // Nibble itself (voice notes)
     const security = [
       { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()' },
       { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
     ];
     return [
