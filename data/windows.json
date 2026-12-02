@@ -1,17 +1,17 @@
 {
   "platform": "windows",
   "version": "2.0.23",
-  "build": "8",
+  "build": "9",
   "signed": true,
-  "commit": "f8fef8b0e2334bf0d47a002c6303c68e97208250",
+  "commit": "4f414cab4150d356f12bb29711f082c4d6e26191",
   "branch": "main",
-  "run": "https://github.com/UvinduBro/nibble/actions/runs/45131261379",
-  "date": "2026-11-23 07:29 UTC",
+  "run": "https://github.com/UvinduBro/nibble/actions/runs/46813509128",
+  "date": "2026-12-02 04:58 UTC",
   "files": [
     {
       "name": "Nibble.msix",
-      "size": 163088185,
-      "sha256": "f62aa7534f2f962b6f22e0375168715aa654d88d59a740cb284bc902958f97d0",
+      "size": 163089257,
+      "sha256": "387201a1c8307d28532c933b06033a9104cf62bf74a18aed6e1257383fd88dad",
       "url": "https://github.com/UvinduBro/nibble/releases/download/app-files/Nibble.msix"
     }
   ]
