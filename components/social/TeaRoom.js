@@ -57,37 +57,65 @@ function Thread({ social, feed, p, canAnon, toast, onCount, canMod }) {
   const [t, setT] = useState('');
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [re, setRe] = useState(null); // the comment being replied to
+  const [flash, setFlash] = useState('');
+  const input = useRef(null);
+  const box = useRef(null);
   useEffect(() => { social.tea.comments(feed, p.id).then(setList, (x) => { setList([]); toast({ err: true, text: niceError(x) }); }); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = async (e, gif) => {
     if (e) e.preventDefault();
     if (!t.trim() && !gif) return;
     setBusy(true);
     try {
-      const r = await social.tea.comment(feed, p.id, t, anon, { gif });
-      setT('');
+      const r = await social.tea.comment(feed, p.id, t, anon, { gif, re: re && re.id });
+      setT(''); setRe(null);
       setList((l) => [...(l || []), { id: r.id, ...r.doc }]);
       onCount(1);
     } catch (x) { toast({ err: true, text: niceError(x) }); }
     setBusy(false);
   };
+  const replyTo = (c) => { setRe({ id: c.id, n: whoName(c), t: c.text || 'GIF 🎞️', anon: c.anon }); if (input.current) input.current.focus(); };
+  // tap a quote: jump to the comment it answers and make it glow for a moment
+  const jump = (id) => {
+    const el = box.current && box.current.querySelector(`[data-cid="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFlash(id); setTimeout(() => setFlash(''), 1600);
+  };
   const remove = (c) => social.tea.remove(feed, p.id, c.id).then(() => { setList((l) => l.filter((x) => x.id !== c.id)); onCount(-1); }, (x) => toast({ err: true, text: niceError(x) }));
   const report = (c) => social.tea.report(feed, p.id, c.id, '').then((r) => toast({ text: r.already ? 'You already reported this.' : 'Reported. Thanks!' }), (x) => toast({ err: true, text: niceError(x) }));
+  const here = new Set((list || []).map((c) => c.id));
+  const replies = {};
+  for (const c of list || []) if (c.re && c.re.id) replies[c.re.id] = (replies[c.re.id] || 0) + 1;
   return (
-    <div className="tea-thread">
+    <div className="tea-thread" ref={box}>
       {list === null && <p className="sa-empty">Loading…</p>}
       {list && list.map((c) => (
-        <div key={c.id} className={'tea-c' + (c.anon ? ' anon' : '')}>
+        <div key={c.id} data-cid={c.id} className={'tea-c' + (c.anon ? ' anon' : '') + (c.re ? ' is-re' : '') + (flash === c.id ? ' flash' : '')}>
           <Who x={c} size={30} />
           <div className="tea-bubble">
             <small><b>{whoName(c)}</b>{c.op && <em className="tea-chip op">poster</em>}<span>{ago(c.at)}</span></small>
+            {c.re && (here.has(c.re.id)
+              ? <button type="button" className="tea-q" onClick={() => jump(c.re.id)}><b>↩ {c.re.n}</b>{c.re.t}</button>
+              : <span className="tea-q gone"><b>↩ {c.re.n}</b>comment removed</span>)}
             {c.text && <p>{c.text}</p>}
             {c.gif && <GifView g={c.gif} max={200} />}
+            <span className="tea-c-acts">
+              <button type="button" className="tea-rbtn" onClick={() => replyTo(c)}>↩ Reply</button>
+              {replies[c.id] > 0 && <em>{replies[c.id]} {replies[c.id] > 1 ? 'replies' : 'reply'}</em>}
+            </span>
           </div>
           <Menu items={social.tea.isMine(p.id, c.id) || canMod ? [['Delete', () => remove(c), 'trash']] : [['Report', () => report(c), 'flag']]} />
         </div>
       ))}
+      {re && (
+        <div className="tea-rebar">
+          <span><small>Replying to <b>{re.n}</b></small>{re.t}</span>
+          <button type="button" aria-label="Cancel reply" onClick={() => setRe(null)}>✕</button>
+        </div>
+      )}
       <form className="tea-reply" onSubmit={send}>
-        <input value={t} maxLength={MAX_COMMENT} placeholder={list && !list.length ? 'Be the first to reply…' : 'Reply…'} onChange={(e) => setT(e.target.value)} />
+        <input ref={input} value={t} maxLength={MAX_COMMENT} placeholder={re ? `Reply to ${re.n}…` : list && !list.length ? 'Be the first to reply…' : 'Write a comment…'} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && re) setRe(null); }} />
         <Identity anon={anon} setAnon={setAnon} allowed={canAnon} small />
         <GifButton social={social} disabled={busy} onPick={(g) => send(null, g)} />
         <button className="btn small" disabled={busy || !t.trim()}>Send</button>

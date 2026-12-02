@@ -1123,7 +1123,7 @@ function Home({ social, state, desktop, local, toast, go, chatWith, setChatWith 
           </button>
         );
       })()}
-      {!desktop && <LiveDesk social={social} state={state} />}
+      {!desktop && <LiveDesk social={social} state={state} onBell={() => go('deadlines')} />}
       {desktop && (
         <div className="sa-card sa-hero">
           <Avatar skin={state.profile.skin} who={state.profile} size={84} mood="wave" />
@@ -1197,6 +1197,8 @@ function useDesktopBridge(desktop, social, state) {
   }, [desktop]);
   const localRef = useRef(local);
   localRef.current = local;
+  const alertsRef = useRef([]);
+  alertsRef.current = state.remAlerts || [];
   // Pet #1 on this PC is you: it always wears your saved look, wherever you changed it
   // (the website, another PC, an admin reset). Sent once per look so a PC that lacks a skin can't loop.
   const lookSent = useRef(''), lookSentAt = useRef(0);
@@ -1221,6 +1223,20 @@ function useDesktopBridge(desktop, social, state) {
       else if (desktop.notify) desktop.notify({ title: 'Nibble reminder ⏰', body: r.text });
     });
   }, [desktop, social]);
+  // older desktop apps (before 2.0.24) can't show the bell: the pet comes back every 5 minutes instead
+  const nagN = useRef(0);
+  useEffect(() => {
+    if (!desktop || !(state.remAlerts || []).length) { nagN.current = 0; return; }
+    const l = localRef.current;
+    if (!l || !l.version || !verLess(l.version, '2.0.24') || verLess(l.version, '2.0.8')) return;
+    const t = setInterval(() => {
+      const a = alertsRef.current[0];
+      if (!a) return;
+      nagN.current += 1;
+      desktop.sendEvent({ kind: 'reminder', id: a.id + ':nag' + nagN.current, stage: 9, title: a.title, text: `🔔 Still waiting for you: ${a.title || 'a reminder'}. Open Reminders in the Hub so I stop ringing!` });
+    }, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [desktop, (state.remAlerts || []).length]); // eslint-disable-line react-hooks/exhaustive-deps
   const sent = useRef('');
   useEffect(() => {
     if (!desktop) return;
@@ -1230,6 +1246,8 @@ function useDesktopBridge(desktop, social, state) {
       // include each friend's look (accessories / colour / makeup) so their pet is dressed up on this desktop too
       friends: state.friends.map((f) => ({ uid: f.uid, username: f.username, skin: f.skin, petName: f.petName, acc: f.acc || [], tint: f.tint || '', makeup: f.makeup || '', style: f.style || null, online: f.online, typing: f.typing, dnd: f.dnd, status: f.status, np: f.np ? f.np.title : '' })),
       requests: state.incoming.length,
+      // reminders that rang and you haven't opened yet: your pet holds a ringing bell (app 2.0.24+)
+      alerts: (state.remAlerts || []).map((a) => ({ id: a.id, title: a.title })),
       // Listen Together: whose pets wear headphones and dance (you + everyone in your room right now)
       music: { ...(state.music && state.music.room ? { on: true, playing: !!state.music.room.playing && !!state.music.room.track, title: state.music.room.track ? state.music.room.track.title : '', members: state.music.room.present } : { on: false }), invites: ((state.music && state.music.invites) || []).map((i) => ({ host: i.host, name: i.fromName })) },
     } : { me: null, friends: [], prefs: {}, requests: 0 };
@@ -1364,6 +1382,15 @@ export default function SocialApp({ mode = 'web' }) {
   const showBc = bcLive && bcId !== bcDismissed;
   const dismissBc = () => { try { localStorage.setItem('nibble-bc-seen', bcId); } catch {} setBcDismissed(bcId); };
 
+  // opening Reminders (or looking at it when one rings) puts the pet's bell away
+  const alertsN = (state.remAlerts || []).length;
+  useEffect(() => {
+    if (!social || !alertsN || tab !== 'deadlines') return;
+    // only once you can actually see it (the Hub may still be hidden when the tab switches)
+    const t = setInterval(() => { if (!document.hidden && !window.__nibbleHidden) social.remindersSeen(); }, 1500);
+    return () => clearInterval(t);
+  }, [social, alertsN, tab]);
+
   // deadline reminders: a banner in the app, and on the web your desk pet says it too
   const [rem, setRem] = useState(null);
   useEffect(() => {
@@ -1441,8 +1468,8 @@ export default function SocialApp({ mode = 'web' }) {
     }
     if (newest > u.seen) u.seen = newest;
     if (tab === 'messages') u.n = 0;
-    mobile.setBadges({ friends: (state.incoming || []).length, messages: u.n, groups: groupBadge(state), music: state.music ? state.music.invites.length : 0 });
-  }, [mobile, signedInNow(state), msgs.length, (state.incoming || []).length, state.groups, state.groupInvites, state.music && state.music.invites.length, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+    mobile.setBadges({ friends: (state.incoming || []).length, messages: u.n, groups: groupBadge(state), music: state.music ? state.music.invites.length : 0, deadlines: (state.remAlerts || []).length });
+  }, [mobile, signedInNow(state), msgs.length, (state.incoming || []).length, state.groups, state.groupInvites, state.music && state.music.invites.length, (state.remAlerts || []).length, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const reqSeen = useRef(-1);
   useEffect(() => {
     if (!mobile || !signedInNow(state)) return;
@@ -1519,7 +1546,8 @@ export default function SocialApp({ mode = 'web' }) {
     : k === 'games' ? myTurns(state)
     : k === 'groups' ? groupBadge(state)
     : k === 'tea' ? !!(state.teaNew || (state.groups || []).some((g) => g.newTea))
-    : k === 'music' ? (state.music ? state.music.invites.length : 0) : 0);
+    : k === 'music' ? (state.music ? state.music.invites.length : 0)
+    : k === 'deadlines' ? (state.remAlerts || []).length : 0);
   const mini = !phone && (navPref !== null ? navPref : winW < 1000);
   return (
     <div className={'sa' + (isDesk ? ' desk' : '') + (isMob ? ' mob' : '') + (signedIn ? '' : ' solo') + (signedIn && mini ? ' mini' : '') + (phone ? ' phone' : '') + (webphone ? ' webphone' : '') + (standalone ? ' pwa' : '')}>
@@ -1546,6 +1574,7 @@ export default function SocialApp({ mode = 'web' }) {
                 {k === 'groups' && groupBadge(state) > 0 && <em className="sa-badge">{groupBadge(state)}</em>}
                 {k === 'tea' && (state.teaNew || (state.groups || []).some((g) => g.newTea)) && <em className="sa-badge" title="New tea">●</em>}
                 {k === 'music' && state.music && state.music.invites.length > 0 && <em className="sa-badge">{state.music.invites.length}</em>}
+                {k === 'deadlines' && (state.remAlerts || []).length > 0 && <em className="sa-badge sa-bell" title="A reminder rang: open to see it">🔔</em>}
                 {k === 'music' && state.music && state.music.room && state.music.room.playing && <em className="sa-eq" aria-hidden><i /><i /><i /></em>}
               </button>
             ))}

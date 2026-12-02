@@ -375,7 +375,7 @@
   }
 
   function updateHover(x, y) {
-    const over = !!dragging || !!press || !!petAt(x, y) || social.overComposer(x, y) || !!(drama && !hidden && drama.hit(x, y));
+    const over = !!dragging || !!press || !!petAt(x, y) || social.overComposer(x, y) || social.overBell(x, y) || !!(drama && !hidden && drama.hit(x, y));
     document.body.classList.toggle('grab', over && !dragging);
     document.body.classList.toggle('grabbing', !!dragging);
     if (api && over === ignoring) {
@@ -414,6 +414,7 @@
 
   addEventListener('mousedown', (e) => {
     if (social.overComposer(e.clientX, e.clientY)) return;
+    if (e.button === 0 && social.overBell(e.clientX, e.clientY)) { social.clickBell(); return; }
     if (e.button === 0 && drama && drama.click(e.clientX, e.clientY, env)) return; // 🍦 "Give them ice cream"
     const p = petAt(e.clientX, e.clientY);
     if (!p) return;
@@ -822,7 +823,63 @@
         if (k >= 1 && !press.ready) { press.ready = true; press.pet.sx = 1.12; press.pet.sy = 0.9; sound('pop'); }
       }
       for (let i = pops.length - 1; i >= 0; i--) if (!D.pop(g, pops[i], 1 / 60)) pops.splice(i, 1);
+      drawBell(g, u);
     }
+
+    // ---- reminder bell: a reminder rang and you haven't opened Reminders yet (the Hub sends st.alerts).
+    // Your pet holds a ringing bell until you click it (opens Reminders) and reminds you every 2 minutes.
+    let bellBox = null, nagAt = 0, bellWas = 0;
+    function drawBell(g, u) {
+      bellBox = null;
+      const al = st.alerts || [];
+      const me = mine();
+      if (!al.length || !me || me.gone || hidden) return;
+      const k = (env.time % 2.4) / 2.4; // rings for the first 40% of every 2.4 s
+      const ang = k < 0.4 ? Math.sin((k / 0.4) * Math.PI * 6) * (1 - k / 0.4) * 0.5 : 0;
+      const r = 13 * u, x = me.x + 36 * u, y = D.headY(me, u) + 2 * u; // beside its head, clear of speech bubbles
+      g.save();
+      g.globalAlpha = me.alpha == null ? 1 : me.alpha;
+      const ping = Math.min(1, k / 0.5);
+      g.save(); g.globalAlpha *= (1 - ping) * 0.6; g.strokeStyle = '#ffd166'; g.lineWidth = 3;
+      g.beginPath(); g.arc(x, y, r + ping * 12 * u, 0, 7); g.stroke(); g.restore();
+      g.fillStyle = '#ffd166'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.shadowColor = 'transparent';
+      if (k < 0.35) { // little sound waves on both sides
+        g.save(); g.strokeStyle = '#ffd166'; g.lineWidth = 2; g.globalAlpha *= 1 - k / 0.35;
+        g.beginPath(); g.arc(x, y, r + 6 * u, -0.6, 0.6); g.stroke();
+        g.beginPath(); g.arc(x, y, r + 6 * u, Math.PI - 0.6, Math.PI + 0.6); g.stroke(); g.restore();
+      }
+      g.translate(x, y - 7 * u); g.rotate(ang); g.translate(0, 7 * u);
+      g.font = `${17 * u}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('🔔', 0, 1.5);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (al.length > 1) {
+        const bx = x + r * 0.8, by = y - r * 0.8;
+        g.fillStyle = '#ff4d6d'; g.beginPath(); g.arc(bx, by, 7.5 * Math.max(1, u * 0.9), 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.font = `800 ${10 * Math.max(1, u * 0.9)}px "Segoe UI", system-ui, sans-serif`;
+        g.fillText(String(Math.min(9, al.length)), bx, by + 0.5);
+      }
+      g.restore();
+      bellBox = { x, y, r: r + 5 };
+    }
+    function overBell(x, y) { return !!bellBox && Math.hypot(x - bellBox.x, y - bellBox.y) <= bellBox.r; }
+    function clickBell() { if (api && api.openHub) api.openHub('deadlines'); sound('pop'); }
+    // the gentle nag: every 2 minutes (only while you're at the computer), your pet says it again
+    function tickBell() {
+      const al = st.alerts || [];
+      if (!al.length) { bellWas = 0; return; }
+      if (!bellWas) { bellWas = 1; nagAt = Date.now() + 2 * 60_000; return; } // the reminder itself just rang
+      if (Date.now() < nagAt || hidden || env.idle > 60) return;
+      nagAt = Date.now() + 2 * 60_000;
+      const me = mine();
+      if (!me || me.gone || me.bubble) return;
+      me.say(`🔔 Don't forget: ${String(al[0].title || 'your reminder').slice(0, 60)}! Click my bell`, 5);
+      if (me.grounded && me.grounded()) me.enter('wave', 1.4);
+      sound('chime', { volume: 0.4 });
+    }
+    setInterval(tickBell, 5000);
 
     function overComposer(x, y) {
       if (!comp) return false;
@@ -834,7 +891,7 @@
       api.onSocial((s) => { st = s || st; env.about = (st.me && st.me.about) || null; sync(); });
       api.onSocialEvent(onEvent);
     }
-    return { sync, tick, draw, poke, openComposer, overComposer, close, held, bring, sendHome };
+    return { sync, tick, draw, poke, openComposer, overComposer, close, held, bring, sendHome, overBell, clickBell };
   })();
 
   // ---------- main loop ----------

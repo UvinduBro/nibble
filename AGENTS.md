@@ -446,6 +446,11 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-12-02 Tea Room comment replies + reminder bell
+- Tea Room: ↩ Reply on every comment. Client sends `re: <comment id>`; `teaAction` builds `re {id, n, t}` from the real comment (mask name for anonymous ones, 80-char snippet), so quotes can't be faked. Replies are indented, the quote jumps to the original (glow), "N replies" count, "comment removed" when the original is gone. The replied-to author gets a web push ("<name or mask> replied to your comment") via `pushTo` in app/api/tea/route.js. No rules change (tea writes are server-only).
+- Reminders: every reminder goes through `ring()` in social.js and is kept as unseen in `state.remAlerts` (localStorage `nibble-rem-unseen-<uid>`, newest 10, 7 days) until Reminders is opened and visible (`social.remindersSeen()`). Shows a ringing 🔔 in the nav + phone badges (`deadlines`), a ringing bell beside your pet on the web desk (tap → Reminders, the pet repeats it every 90 s).
+- Desktop: the Hub sends `alerts` in the social state; overlay (renderer/app.js, **needs a desktop release, 2.0.24**) draws a swinging bell beside your pet with a count, click → `openHub('deadlines')`, and the pet repeats the reminder every 2 min while you're at the PC. Apps older than 2.0.24: the Hub re-sends the reminder every 5 min instead (pet drops by again) until seen.
+
 ### 2026-12-01 Voice notes in private chats and groups
 - `lib/voice.js`: `startRecording` (MediaRecorder, Opus 24 kbps, ≤60 s, live level → 40-bar waveform as chars 0-9a-v), `cleanVoice`, `VOICE_FX` pet voices (n normal, s squeaky ×1.45, d deep ×0.72) applied at playback (playbackRate, preservesPitch off), so the file is the real voice.
 - `components/social/Voice.js`: `VoiceButton` (mic → recorder above the chat bar: timer, live waveform, voice chips, Stop → preview, Send) and `VoiceView` (play/pause, seekable waveform, time left, voice emoji; one plays at a time). Used in Messages (SocialApp) and group Chat (Groups.js).

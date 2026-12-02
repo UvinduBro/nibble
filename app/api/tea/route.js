@@ -4,6 +4,7 @@ import { bearer } from '../../../lib/adminAuth';
 import { accountOf } from '../../../lib/billing';
 import { teaAction } from '../../../lib/teaCore';
 import { teaStore, teaHash, teaReady } from '../../../lib/teaServer';
+import { pushTo } from '../../../lib/push';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -24,7 +25,12 @@ export async function POST(req) {
   let body;
   try { body = JSON.parse(raw || '{}'); } catch { return Response.json({ error: 'Bad request.' }, { status: 400, headers: h }); }
   try {
-    const out = await teaAction(teaStore, me.uid, body || {}, { hash: teaHash });
+    const { notify, ...out } = await teaAction(teaStore, me.uid, body || {}, { hash: teaHash });
+    // someone replied to your Tea Room comment: a push to your phone / browser (never says who, if they were anonymous)
+    if (notify) {
+      const t = String(notify.text).replace(/\s+/g, ' ').trim();
+      await pushTo([notify.uid], { title: '☕ Tea Room', body: `${notify.from} replied to your comment: ${t.length > 100 ? t.slice(0, 99) + '…' : t}`, tag: 'tea-' + notify.pid, url: '/app?tab=tea' }).catch(() => {});
+    }
     return Response.json(out, { headers: h });
   } catch (e) {
     if (e && e.friendly) return Response.json({ error: e.friendly }, { status: e.status || 400, headers: h });

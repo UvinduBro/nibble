@@ -6,7 +6,7 @@ import { EMOTES, EMOTE_SAY, MAX_TEXT } from '../../lib/social/social';
 
 // The web version of your desktop: your pet + every online friend's pet, live.
 // Hold your pet to talk to everyone, hold a friend's pet to whisper, double-click a friend to poke.
-export default function LiveDesk({ social, state }) {
+export default function LiveDesk({ social, state, onBell }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const stage = useRef(null);
@@ -118,6 +118,36 @@ export default function LiveDesk({ social, state }) {
     const t = setTimeout(() => { const p = window.__nibbleRem; if (p && Date.now() - p.at < 10 * 60_000) say(p.r); }, 1200);
     return () => { window.removeEventListener('nibble-remind', onRemind); clearTimeout(t); };
   }, [ready]);
+
+  // a reminder rang and you haven't opened Reminders yet: your pet holds up a ringing bell (tap it to go
+  // there) and every 90 seconds it reminds you again
+  const bell = useRef(null);
+  const alertsN = (state.remAlerts || []).length;
+  useEffect(() => {
+    if (!alertsN) return;
+    let raf;
+    const loop = () => {
+      const s = stage.current, el = bell.current;
+      const me = s && s.env.pets.find((p) => p.mine);
+      if (el && me) {
+        const sz = (s.env.settings && s.env.settings.size) || 1;
+        const u = 1.1 * sz, D = window.NibbleSocialDraw;
+        const hy = D && D.headY ? D.headY(me, u) : me.y - 60 * u; // beside its head, clear of speech bubbles
+        el.style.transform = `translate(${Math.round(me.x + 44 * u - 19)}px, ${Math.round(hy - 8)}px)`;
+        el.style.opacity = me.poofed || me.hidden ? '0' : '1';
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    const nag = setInterval(() => {
+      const s = stage.current, a = (live.current.state.remAlerts || [])[0];
+      const me = s && s.env.pets.find((p) => p.mine);
+      if (!me || !a || me.bubble) return;
+      me.say(`🔔 Psst! “${a.title || 'Your reminder'}”. Tap my bell 👆`, 5);
+      if (me.grounded && me.grounded()) me.enter('wave', 1.2);
+    }, 90_000);
+    return () => { cancelAnimationFrame(raf); clearInterval(nag); };
+  }, [alertsN, ready]);
 
   useEffect(() => {
     const onBring = (e) => visit(e.detail, 30 * 60);
@@ -280,6 +310,12 @@ export default function LiveDesk({ social, state }) {
         ))}
         <button title={soundOn ? 'Sounds on' : 'Sounds off'} onClick={toggleSound} className={soundOn ? '' : 'off'}>{soundOn ? '🔈' : '🔇'}</button>
       </div>
+      {alertsN > 0 && (
+        <button ref={bell} type="button" className="pet-bell" onClick={onBell} title="A reminder rang: tap to see it" aria-label={`${alertsN} reminder${alertsN > 1 ? 's' : ''} waiting. Open Reminders`}>
+          <span className="pb-ic" aria-hidden="true">🔔</span>
+          {alertsN > 1 && <em>{alertsN}</em>}
+        </button>
+      )}
       {compose && (
         <form className="sa-compose" style={{ left: compose.x, top: compose.y }} onSubmit={send}>
           {compose.to
