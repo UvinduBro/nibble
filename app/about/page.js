@@ -1,4 +1,4 @@
-import { Story, Team } from '../../components/About';
+import { Story } from '../../components/About';
 import { pageMetadata } from '../../lib/seo';
 import { orgLd, crumbsLd, ldJson, SITE, ONE_LINER } from '../../lib/facts';
 import '../landing.css';
@@ -8,7 +8,7 @@ export function generateMetadata() {
   return pageMetadata('about', '/about');
 }
 
-// /about: the story of Nibble and the two people who make it (moved off the home page)
+// /about: the story of Nibble and what it stands for (the founder cards were removed 2026-12-06)
 export default function AboutPage() {
   return (
     <div className="lp" data-theme="dark">
@@ -27,17 +27,6 @@ export default function AboutPage() {
               <h1 className="lp-about-title">A tiny friend for your desktop, and your friends’ too.</h1>
             </header>
             <div className="lp-about"><Story /></div>
-          </div>
-        </section>
-
-        <section className="lp-sec">
-          <div className="lp-wrap">
-            <header className="lp-head center">
-              <span className="lp-kicker">The team</span>
-              <h2>Made by two people in Colombo.</h2>
-              <p>Nibble is a small, independent project. We design it, build it, test it and answer every message ourselves.</p>
-            </header>
-            <Team />
           </div>
         </section>
 
