@@ -452,6 +452,8 @@ Newest first. Add an entry for every piece of work.
 - AdminApp → Users: new Location column (flag, city, IP), search by IP or place, CSV gains ip/city/region/country/ip_seen. User drawer: "IP and location" box (copyable IP, place, map link, time zone, app, first recorded, earlier addresses) and "Friends" box (click to open a friend).
 - Account deletion also deletes `ipSeen/{uid}`. No Firestore rules change (no rule = no client access).
 - Privacy page doesn't mention IP logging yet: the owner decides the wording.
+- New-member alert email (`alertJoined`) now also shows region + IP address, and goes To the founders (`JOINED_TO` in lib/teamAlerts.js) with hello@meetnibble.com in Cc (`sendMail` gained `cc`). Other alerts still go to hello@ only.
+- Admin → Users → "📧 Email recent sign-ups": asks for 1–90 days, `POST /api/admin/people {action:'digest', days}` → `sendRecentDigest` emails one list (newest 50: username, place, IP, pet, how they found Nibble, joined) to the same addresses. One per minute per server.
 
 ### 2026-12-02 Tea Room comment replies + reminder bell
 - Tea Room: ↩ Reply on every comment. Client sends `re: <comment id>`; `teaAction` builds `re {id, n, t}` from the real comment (mask name for anonymous ones, 80-char snippet), so quotes can't be faked. Replies are indented, the quote jumps to the original (glow), "N replies" count, "comment removed" when the original is gone. The replied-to author gets a web push ("<name or mask> replied to your comment") via `pushTo` in app/api/tea/route.js. No rules change (tea writes are server-only).

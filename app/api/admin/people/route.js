@@ -2,11 +2,13 @@
 //   GET                → { seen: { uid: { ip, city, region, country, at, client } } } for the users table
 //   GET ?uid=<uid>     → { friends: [{ uid, username, since }], seen: <ipSeen doc or null> } for the drawer
 //   POST { action: 'forget', uid } → deletes ipSeen/{uid} (used when an admin removes a profile)
+//   POST { action: 'digest', days } → emails the team a list of everyone who joined in the last `days` days
 // Friends lists are owner-only in the Firestore rules and ipSeen has no rule at all, so this route reads
 // them with the service account after checking the caller is an admin.
 import { adminUid, bearer } from '../../../../lib/adminAuth';
 import { fsGet, fsDelete, fsQuery, serviceKey } from '../../../../lib/gcp';
 import { SEEN_COL } from '../../../../lib/seen';
+import { sendRecentDigest } from '../../../../lib/teamAlerts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -62,6 +64,16 @@ export async function GET(req) {
 export async function POST(req) {
   const g = await gate(req); if (g.no) return g.no;
   const body = await req.json().catch(() => ({}));
+  if (body.action === 'digest') {
+    try {
+      const me = await fsGet('users/' + g.uid).catch(() => null);
+      const r = await sendRecentDigest({ days: body.days, by: (me && me.username) || '' });
+      return r.sent ? Response.json({ ok: true, count: r.count, days: r.days }, { headers: h }) : bad(r.reason, 502);
+    } catch (e) {
+      console.error('people digest:', e && e.message);
+      return bad(FS_ERR, 502);
+    }
+  }
   const uid = String(body.uid || '');
   if (body.action !== 'forget' || !UID_RE.test(uid)) return bad('Unknown action.');
   try {

@@ -7,6 +7,7 @@ import { bearer } from '../../../../lib/adminAuth';
 import { fsGet } from '../../../../lib/gcp';
 import { cleanSignup } from '../../../../lib/signup';
 import { alertJoined, alertsOn } from '../../../../lib/teamAlerts';
+import { ipOf } from '../../../../lib/seen';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,6 +31,8 @@ export async function POST(req) {
     ip: {
       country: (req.headers.get('x-vercel-ip-country') || '').toUpperCase().slice(0, 2),
       city: decode(req.headers.get('x-vercel-ip-city')).slice(0, 60),
+      region: /^[0-9]+$/.test(req.headers.get('x-vercel-ip-country-region') || '') ? '' : decode(req.headers.get('x-vercel-ip-country-region')).slice(0, 40),
+      ip: ipOf(req),
     },
     client: ['web', 'desktop', 'mobile'].includes(body.client) ? body.client : '',
   });

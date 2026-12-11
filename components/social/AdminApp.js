@@ -339,7 +339,18 @@ const SORTS = [['online', 'Online first'], ['new', 'Newest'], ['seen', 'Last see
 
 const placeOf = (x) => (x ? [x.city, x.region && x.region !== x.city && !/^[0-9]+$/.test(x.region) ? x.region : '', x.country ? countryName(x.country) : ''].filter(Boolean).join(', ') : '');
 
-function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen }) {
+function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen, social, toast }) {
+  const [sending, setSending] = useState(false);
+  const emailRecent = async () => {
+    const d = prompt('Email the team everyone who joined in the last how many days?', '7');
+    if (d === null) return;
+    const days = Math.round(Number(d));
+    if (!(days >= 1 && days <= 90)) { toast({ err: true, text: 'Pick between 1 and 90 days.' }); return; }
+    setSending(true);
+    try { const r = await social.admin.emailRecent(days); toast({ text: `Sent: ${r.count} new member${r.count === 1 ? '' : 's'} from the last ${r.days} day${r.days === 1 ? '' : 's'}` }); }
+    catch (x) { toast({ err: true, text: niceError(x) }); }
+    setSending(false);
+  };
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('online');
   const [limit, setLimit] = useState(50);
@@ -387,6 +398,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
         <input className="ad-search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="🔍  Search username, pet, UID, IP or place…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <button className="btn small ghost" onClick={exportCsv} disabled={!shown.length}>⬇ CSV</button>
+        <button className="btn small ghost" onClick={emailRecent} disabled={sending} title="Email the team a list of recent sign-ups with their location">{sending ? '…' : '📧 Email recent sign-ups'}</button>
       </div>
       <div className="ad-chips">
         {FILTERS.map(([k, l]) => (
@@ -2043,7 +2055,7 @@ function TeamTab({ social, state, toast }) {
 const NAV = [
   ['Insights', [
     ['overview', 'Overview', '📊', 'How Nibble is doing right now: people online, sign-ups, versions and activity.', ['Click any number to jump to the matching list.', 'Numbers are live while this tab is open; it pauses after 3 minutes in the background to save Firebase reads.']],
-    ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, pet name, UID, IP address or city.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
+    ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, pet name, UID, IP address or city.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', '“📧 Email recent sign-ups” sends the team a list of everyone who joined in the days you pick, with where they connect from.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
     ['games', 'Games & points', '🎮', 'The points economy and mini games: switch games on or off and set daily limits.', ['Turning a game off hides it for everyone straight away.', 'Points can’t be bought, only earned, so keep daily limits fair.']],
     ['usage', 'Firebase usage', '📈', 'Firestore reads, writes and deletes against the free daily limits: today, every 15 minutes, spikes, live connections and the last 30 days. Plus switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Red dots on the 24-hour chart are spikes: 3× the usual level or more.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
     ['analytics', 'Google Analytics', '🌐', 'Website visitors from Google Analytics: people right now, users, sessions, top pages, where visitors come from, countries, devices and events.', ['Only visitors who tap OK on the cookie banner are counted.', 'Compare 7, 28 or 90 days; the arrows compare with the period before.']],
@@ -2175,7 +2187,7 @@ function Dashboard({ social, state }) {
         )}
         {!users && (users === null ? <div className="sa-card"><p className="sa-empty">Couldn't load users — check the Firestore rules are published.</p></div> : <div className="ad-skel"><i /><i /><i /></div>)}
         {users && tab === 'overview' && <Overview social={social} users={list} banned={banned || []} latest={latest} minVersion={minVersion} go={go} />}
-        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} />}
+        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} social={social} toast={toast} />}
         {users && tab === 'games' && <GamesTab social={social} state={state} users={list} toast={toast} setOpenUid={setOpenUid} go={go} />}
         {tab === 'team' && <TeamTab social={social} state={state} toast={toast} />}
         {users && tab === 'tea' && <TeaTab social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
