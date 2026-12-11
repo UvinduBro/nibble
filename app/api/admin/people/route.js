@@ -2,7 +2,7 @@
 //   GET                → { seen: { uid: { ip, city, region, country, at, client } } } for the users table
 //   GET ?uid=<uid>     → { friends: [{ uid, username, since }], seen: <ipSeen doc or null> } for the drawer
 //   POST { action: 'forget', uid } → deletes ipSeen/{uid} (used when an admin removes a profile)
-//   POST { action: 'digest', days } → emails the team a list of everyone who joined in the last `days` days
+//   POST { action: 'digest' } → emails the founders (Cc hello@) the 3 newest members
 // Friends lists are owner-only in the Firestore rules and ipSeen has no rule at all, so this route reads
 // them with the service account after checking the caller is an admin.
 import { adminUid, bearer } from '../../../../lib/adminAuth';
@@ -67,8 +67,8 @@ export async function POST(req) {
   if (body.action === 'digest') {
     try {
       const me = await fsGet('users/' + g.uid).catch(() => null);
-      const r = await sendRecentDigest({ days: body.days, by: (me && me.username) || '' });
-      return r.sent ? Response.json({ ok: true, count: r.count, days: r.days }, { headers: h }) : bad(r.reason, 502);
+      const r = await sendRecentDigest({ count: 3, by: (me && me.username) || '' });
+      return r.sent ? Response.json({ ok: true, count: r.count, names: r.names }, { headers: h }) : bad(r.reason, 502);
     } catch (e) {
       console.error('people digest:', e && e.message);
       return bad(FS_ERR, 502);
