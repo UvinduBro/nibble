@@ -1,0 +1,75 @@
+// Admin → Users: things a browser can't read for other people.
+//   GET                → { seen: { uid: { ip, city, region, country, at, client } } } for the users table
+//   GET ?uid=<uid>     → { friends: [{ uid, username, since }], seen: <ipSeen doc or null> } for the drawer
+//   POST { action: 'forget', uid } → deletes ipSeen/{uid} (used when an admin removes a profile)
+// Friends lists are owner-only in the Firestore rules and ipSeen has no rule at all, so this route reads
+// them with the service account after checking the caller is an admin.
+import { adminUid, bearer } from '../../../../lib/adminAuth';
+import { fsGet, fsDelete, fsQuery, serviceKey } from '../../../../lib/gcp';
+import { SEEN_COL } from '../../../../lib/seen';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const maxDuration = 30;
+const h = { 'cache-control': 'no-store' };
+const bad = (error, status = 400) => Response.json({ error }, { status, headers: h });
+const UID_RE = /^[A-Za-z0-9]{10,40}$/;
+const FS_ERR = 'Couldn’t reach Firestore (does the service account have the Cloud Datastore User role?)';
+
+let all = { at: 0, data: null }; // the whole ipSeen list, cached 2 min per server (one read per person)
+
+async function gate(req) {
+  const token = bearer(req);
+  if (!token) return { no: bad('Sign in as an admin.', 401) };
+  let uid = '';
+  try { uid = await adminUid(token); } catch { return { no: bad('Couldn’t check your admin access. Try again.', 502) }; }
+  if (!uid) return { no: bad('Admins only.', 403) };
+  if (!serviceKey()) return { no: bad('The server has no service account key yet.', 503) };
+  return { uid };
+}
+
+const ms = (v) => (typeof v === 'number' ? v : v instanceof Date ? v.getTime() : Date.parse(v) || 0);
+
+export async function GET(req) {
+  const g = await gate(req); if (g.no) return g.no;
+  const uid = new URL(req.url).searchParams.get('uid') || '';
+  try {
+    if (uid) {
+      if (!UID_RE.test(uid)) return bad('Unknown user.');
+      const [friends, seen] = await Promise.all([
+        fsQuery(`users/${uid}/friends`, {}),
+        fsGet(`${SEEN_COL}/${uid}`).catch(() => null),
+      ]);
+      return Response.json({
+        friends: friends.map((f) => ({ uid: f.id, username: f.data.username || '', since: ms(f.data.since) })),
+        seen,
+      }, { headers: h });
+    }
+    const fresh = new URL(req.url).searchParams.get('fresh') === '1';
+    if (fresh || !all.data || Date.now() - all.at > 120_000) {
+      const docs = await fsQuery(SEEN_COL, {});
+      const seen = {};
+      for (const d of docs) seen[d.id] = { ip: d.data.ip || '', city: d.data.city || '', region: d.data.region || '', country: d.data.country || '', at: d.data.at || 0, client: d.data.client || '', n: Array.isArray(d.data.ips) ? d.data.ips.length : 0 };
+      all = { at: Date.now(), data: seen };
+    }
+    return Response.json({ seen: all.data, at: all.at }, { headers: h });
+  } catch (e) {
+    console.error('people:', e && e.message);
+    return bad(FS_ERR, 502);
+  }
+}
+
+export async function POST(req) {
+  const g = await gate(req); if (g.no) return g.no;
+  const body = await req.json().catch(() => ({}));
+  const uid = String(body.uid || '');
+  if (body.action !== 'forget' || !UID_RE.test(uid)) return bad('Unknown action.');
+  try {
+    await fsDelete(`${SEEN_COL}/${uid}`);
+    if (all.data) delete all.data[uid];
+    return Response.json({ ok: true }, { headers: h });
+  } catch (e) {
+    console.error('people forget:', e && e.message);
+    return bad(FS_ERR, 502);
+  }
+}

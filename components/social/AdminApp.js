@@ -337,7 +337,9 @@ const FILTERS = [
 ];
 const SORTS = [['online', 'Online first'], ['new', 'Newest'], ['seen', 'Last seen'], ['points', 'Most points'], ['name', 'Name A–Z']];
 
-function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me }) {
+const placeOf = (x) => (x ? [x.city, x.region && x.region !== x.city && !/^[0-9]+$/.test(x.region) ? x.region : '', x.country ? countryName(x.country) : ''].filter(Boolean).join(', ') : '');
+
+function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('online');
   const [limit, setLimit] = useState(50);
@@ -355,7 +357,8 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   const counts = Object.fromEntries(FILTERS.map(([k]) => [k, users.filter(tests[k]).length]));
   const needle = q.trim().toLowerCase().replace(/^@/, '');
   let shown = users.filter(tests[filter] || tests.all);
-  if (needle) shown = shown.filter((u) => u.username.toLowerCase().includes(needle) || u.petName.toLowerCase().includes(needle) || u.uid.toLowerCase().startsWith(needle));
+  const net = (u) => (seen && seen[u.uid]) || null;
+  if (needle) shown = shown.filter((u) => { const n = net(u); return u.username.toLowerCase().includes(needle) || u.petName.toLowerCase().includes(needle) || u.uid.toLowerCase().startsWith(needle) || (n && (n.ip.toLowerCase().startsWith(needle) || placeOf(n).toLowerCase().includes(needle))); });
   const cmp = {
     online: (a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen),
     new: (a, b) => b.createdAt - a.createdAt,
@@ -366,10 +369,10 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   shown = [...shown].sort(cmp);
 
   const exportCsv = () => {
-    const head = ['username', 'uid', 'pet_name', 'character', 'animal', 'outfit', 'online', 'last_seen', 'joined', 'platform', 'version', 'accessories', 'colour', 'makeup', 'points', 'items_owned', 'suspended'];
+    const head = ['username', 'uid', 'pet_name', 'character', 'animal', 'outfit', 'online', 'last_seen', 'joined', 'platform', 'version', 'accessories', 'colour', 'makeup', 'points', 'items_owned', 'suspended', 'ip', 'city', 'region', 'country', 'ip_seen'];
     const iso = (t) => (t ? new Date(t).toISOString() : '');
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = shown.map((u) => [u.username, u.uid, u.petName, u.skin, (u.style || {}).sp || '', (u.style || {}).of || '', u.online, iso(u.lastSeen), iso(u.createdAt), u.client, u.ver, u.acc.join(' '), u.tint, u.makeup, u.wallet ? u.wallet.points : '', u.wallet ? u.wallet.owned.length : '', bannedMap.has(u.uid)]);
+    const rows = shown.map((u) => [u.username, u.uid, u.petName, u.skin, (u.style || {}).sp || '', (u.style || {}).of || '', u.online, iso(u.lastSeen), iso(u.createdAt), u.client, u.ver, u.acc.join(' '), u.tint, u.makeup, u.wallet ? u.wallet.points : '', u.wallet ? u.wallet.owned.length : '', bannedMap.has(u.uid), ...(net(u) ? [net(u).ip, net(u).city, net(u).region, net(u).country, iso(net(u).at)] : ['', '', '', '', ''])]);
     const csv = [head, ...rows].map((r) => r.map(esc).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -381,7 +384,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   return (
     <div className="sa-card ad-users">
       <div className="ad-toolbar">
-        <input className="ad-search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="🔍  Search username, pet or UID…" />
+        <input className="ad-search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="🔍  Search username, pet, UID, IP or place…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <button className="btn small ghost" onClick={exportCsv} disabled={!shown.length}>⬇ CSV</button>
       </div>
@@ -390,7 +393,8 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
           <button key={k} className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setLimit(50); }}>{l}<em>{counts[k]}</em></button>
         ))}
       </div>
-      <div className="ad-thead"><span>User</span><span>Status</span><span>App</span><span>Points</span><span>Joined</span><span>Last seen</span></div>
+      {seenErr && <div className="ad-alert">Couldn’t load IP addresses and locations: {seenErr} <button className="sa-link" onClick={reloadSeen}>Try again</button></div>}
+      <div className="ad-thead"><span>User</span><span>Status</span><span>App</span><span>Points</span><span>Location</span><span>Joined</span><span>Last seen</span></div>
       {shown.slice(0, limit).map((u) => {
         const ban = bannedMap.get(u.uid);
         const old = u.client === 'desktop' && u.ver && minVersion && verLess(u.ver, minVersion);
@@ -403,6 +407,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
             </span>
             <span className="ad-row-app">{u.client === 'desktop' ? <>🖥 v{u.ver || '?'}{old && <em className="ad-tag bad">old</em>}</> : u.client === 'web' ? '🌐 web' : '—'}</span>
             <span className="ad-row-pts">{u.wallet ? <>{PT} {u.wallet.points}{u.wallet.owned.length ? <small> · {u.wallet.owned.length} items</small> : null}</> : <small className="dim">—</small>}</span>
+            <span className="ad-row-loc" title={net(u) ? `${net(u).ip} · seen ${ago(net(u).at)}` : 'No IP recorded yet (they haven’t opened Nibble since this was added)'}>{net(u) ? <><b>{flag(net(u).country)} {net(u).city || countryName(net(u).country) || '?'}</b><small>{net(u).ip}</small></> : <small className="dim">{seen === null ? '…' : '—'}</small>}</span>
             <span className="ad-row-d">{u.createdAt ? fmtDate(u.createdAt) : '—'}</span>
             <span className="ad-row-d">{u.online ? 'now' : ago(u.lastSeen)}</span>
           </div>
@@ -415,8 +420,16 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   );
 }
 
-function UserDrawer({ u, ban, social, me, toast, onClose, minVersion }) {
+function UserDrawer({ u, ban, social, me, toast, onClose, minVersion, users, openUser }) {
   const [busy, setBusy] = useState('');
+  const [info, setInfo] = useState(null); // { friends, seen } from /api/admin/people
+  const [infoErr, setInfoErr] = useState('');
+  useEffect(() => {
+    if (!u) return;
+    let live = true;
+    social.admin.people(u.uid).then((r) => live && setInfo(r), (e) => live && setInfoErr(niceError(e)));
+    return () => { live = false; };
+  }, [u && u.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -457,16 +470,79 @@ function UserDrawer({ u, ban, social, me, toast, onClose, minVersion }) {
           {row('Hats & colour', (u.acc.length || u.tint || u.makeup) ? [u.acc.join(', '), /^#/.test(u.tint) ? <span key="t" className="ad-sw big" style={{ background: u.tint }} /> : u.tint === 'nat' ? 'natural colours' : '', u.makeup].filter(Boolean).map((x, i) => <span key={i}>{x} </span>) : 'Default')}
           {row('UID', <code className="sa-copy" onClick={() => { navigator.clipboard?.writeText(u.uid); toast({ text: 'UID copied' }); }}>{u.uid.slice(0, 14)}… ⧉</code>)}
         </div>
+        <NetworkBox info={info} err={infoErr} toast={toast} />
+        <FriendsBox info={info} err={infoErr} users={users} openUser={openUser} />
         <WalletBox u={u} social={social} toast={toast} />
         <div className="ad-actions">
           <button className="btn small ghost" disabled={!custom || !!busy} onClick={() => confirm(`Reset @${u.username}'s look to default?`) && run('look', () => social.admin.resetLook(u.uid), 'Look reset')}>{busy === 'look' ? '…' : '↺ Reset look'}</button>
           {ban
             ? <button className="btn small" disabled={!!busy} onClick={() => run('ban', () => social.admin.unban(u.uid), `@${u.username} can use Nibble again`)}>{busy === 'ban' ? '…' : '✓ Lift suspension'}</button>
             : <button className="btn small ghost warn" disabled={self || !!busy} onClick={() => { const r = prompt(`Suspend @${u.username}? They won't be able to chat, poke or appear online.\n\nReason (optional, they won't see it):`); if (r !== null) run('ban', () => social.admin.ban(u.uid, u.username, r), `@${u.username} suspended`); }}>{busy === 'ban' ? '…' : '⏸ Suspend'}</button>}
-          <button className="btn small ghost danger" disabled={self || !!busy} onClick={() => confirm(`Delete @${u.username}'s profile? Their username becomes free again. This can't be undone.`) && run('del', async () => { await social.admin.removeUser(u.uid, u.username); onClose(); }, `Removed @${u.username}`)}>{busy === 'del' ? '…' : '🗑 Remove'}</button>
+          <button className="btn small ghost danger" disabled={self || !!busy} onClick={() => confirm(`Delete @${u.username}'s profile? Their username becomes free again. This can't be undone.`) && run('del', async () => { await social.admin.removeUser(u.uid, u.username); social.admin.forgetSeen(u.uid).catch(() => {}); onClose(); }, `Removed @${u.username}`)}>{busy === 'del' ? '…' : '🗑 Remove'}</button>
         </div>
         {self && <p className="ad-foot">You can't suspend or remove your own account.</p>}
       </aside>
+    </div>
+  );
+}
+
+// where they connect from: the latest IP address + Vercel's IP location, and earlier addresses
+function NetworkBox({ info, err, toast }) {
+  const s = info && info.seen;
+  const copy = (ip) => { navigator.clipboard?.writeText(ip); toast({ text: 'IP copied' }); };
+  const map = s && s.lat != null && s.lon != null ? `https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=10/${s.lat}/${s.lon}` : '';
+  const app = (c) => (c === 'desktop' ? '🖥 desktop' : c === 'mobile' ? '📱 phone' : c === 'web' ? '🌐 web' : '');
+  return (
+    <div className="ad-box">
+      <div className="ad-box-head"><b>🌍 IP and location</b>{s && <small>seen {ago(s.at)}</small>}</div>
+      {!info && !err && <p className="sa-empty">Loading…</p>}
+      {err && <p className="sa-empty">{err}</p>}
+      {info && !s && <p className="sa-empty">Nothing recorded yet. It appears the next time they open Nibble while signed in.</p>}
+      {s && (
+        <div className="ad-kvs">
+          <div className="ad-kv"><span>IP address</span><b><code className="sa-copy" onClick={() => copy(s.ip)}>{s.ip} ⧉</code></b></div>
+          <div className="ad-kv"><span>Location</span><b>{flag(s.country)} {placeOf(s) || 'Unknown'}{map && <a className="sa-link" href={map} target="_blank" rel="noreferrer">map ↗</a>}</b></div>
+          {s.tz && <div className="ad-kv"><span>Time zone</span><b>{s.tz}</b></div>}
+          <div className="ad-kv"><span>From</span><b>{app(s.client) || '—'}{s.ver ? ` v${s.ver}` : ''}</b></div>
+          <div className="ad-kv"><span>First recorded</span><b>{s.first ? new Date(s.first).toLocaleString() : '—'}</b></div>
+        </div>
+      )}
+      {s && Array.isArray(s.ips) && s.ips.length > 1 && (
+        <div className="ad-ips">
+          <small className="dim">Addresses used ({s.ips.length})</small>
+          {s.ips.map((x) => (
+            <div key={x.ip} className="ad-ip"><code className="sa-copy" onClick={() => copy(x.ip)}>{x.ip}</code><span>{flag(x.country)} {placeOf(x) || '?'}</span><small>{app(x.client)} · {ago(x.last)}</small></div>
+          ))}
+        </div>
+      )}
+      <p className="ad-foot">Location comes from the IP address, so it’s the rough area of their internet provider, not an exact address.</p>
+    </div>
+  );
+}
+
+// their friends list (owner-only in the rules, so the server reads it for admins)
+function FriendsBox({ info, err, users, openUser }) {
+  const byUid = useMemo(() => new Map((users || []).map((x) => [x.uid, x])), [users]);
+  const list = info && Array.isArray(info.friends) ? [...info.friends].sort((a, b) => (b.since || 0) - (a.since || 0)) : null;
+  return (
+    <div className="ad-box">
+      <div className="ad-box-head"><b>🤝 Friends</b>{list && <small>{list.length}</small>}</div>
+      {!info && !err && <p className="sa-empty">Loading…</p>}
+      {err && !info && <p className="sa-empty">{err}</p>}
+      {list && !list.length && <p className="sa-empty">No friends yet.</p>}
+      {list && list.length > 0 && (
+        <div className="ad-friends">
+          {list.map((f) => {
+            const p = byUid.get(f.uid);
+            return (
+              <button key={f.uid} className="ad-friend" onClick={() => p && openUser(f.uid)} disabled={!p} title={p ? 'Open their details' : 'This account no longer exists'}>
+                {p ? <Ava u={p} size={28} /> : <span className="ad-friend-x">?</span>}
+                <span><b>@{(p && p.username) || f.username || f.uid.slice(0, 8)}</b><small>{p ? (p.online ? 'online' : 'seen ' + ago(p.lastSeen)) : 'deleted'}{f.since ? ` · friends since ${fmtDate(f.since)}` : ''}</small></span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1967,7 +2043,7 @@ function TeamTab({ social, state, toast }) {
 const NAV = [
   ['Insights', [
     ['overview', 'Overview', '📊', 'How Nibble is doing right now: people online, sign-ups, versions and activity.', ['Click any number to jump to the matching list.', 'Numbers are live while this tab is open; it pauses after 3 minutes in the background to save Firebase reads.']],
-    ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, reset their look, adjust points or suspend them.', ['Search by username, pet name or UID.', 'Click a person to open their details on the right.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
+    ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, pet name, UID, IP address or city.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
     ['games', 'Games & points', '🎮', 'The points economy and mini games: switch games on or off and set daily limits.', ['Turning a game off hides it for everyone straight away.', 'Points can’t be bought, only earned, so keep daily limits fair.']],
     ['usage', 'Firebase usage', '📈', 'Firestore reads, writes and deletes against the free daily limits: today, every 15 minutes, spikes, live connections and the last 30 days. Plus switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Red dots on the 24-hour chart are spikes: 3× the usual level or more.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
     ['analytics', 'Google Analytics', '🌐', 'Website visitors from Google Analytics: people right now, users, sessions, top pages, where visitors come from, countries, devices and events.', ['Only visitors who tap OK on the cookie banner are counted.', 'Compare 7, 28 or 90 days; the arrows compare with the period before.']],
@@ -2040,6 +2116,11 @@ function Dashboard({ social, state }) {
   const minVersion = (state.config && state.config.minVersion) || '';
   const open = openUid && list.find((u) => u.uid === openUid);
   const online = list.filter((u) => u.online).length;
+  // IP + location per person (server-only ipSeen, via /api/admin/people), loaded when Users opens
+  const [seen, setSeen] = useState(null);
+  const [seenErr, setSeenErr] = useState('');
+  const loadSeen = (fresh) => social.admin.people('', fresh).then((r) => { setSeen(r.seen || {}); setSeenErr(''); }, (e) => { setSeen((s) => s || {}); setSeenErr(niceError(e)); });
+  useEffect(() => { if (tab === 'users' && seen === null) loadSeen(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={'ad-wrap' + (menu ? ' menu-open' : '')}>
@@ -2094,7 +2175,7 @@ function Dashboard({ social, state }) {
         )}
         {!users && (users === null ? <div className="sa-card"><p className="sa-empty">Couldn't load users — check the Firestore rules are published.</p></div> : <div className="ad-skel"><i /><i /><i /></div>)}
         {users && tab === 'overview' && <Overview social={social} users={list} banned={banned || []} latest={latest} minVersion={minVersion} go={go} />}
-        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} />}
+        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} />}
         {users && tab === 'games' && <GamesTab social={social} state={state} users={list} toast={toast} setOpenUid={setOpenUid} go={go} />}
         {tab === 'team' && <TeamTab social={social} state={state} toast={toast} />}
         {users && tab === 'tea' && <TeaTab social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
@@ -2112,7 +2193,7 @@ function Dashboard({ social, state }) {
       </main>
       </div>
 
-      {open && <UserDrawer u={open} ban={bannedMap.get(open.uid)} social={social} me={state.user.uid} toast={toast} onClose={() => setOpenUid('')} minVersion={minVersion} />}
+      {open && <UserDrawer key={open.uid} u={open} ban={bannedMap.get(open.uid)} social={social} me={state.user.uid} toast={toast} onClose={() => setOpenUid('')} minVersion={minVersion} users={list} openUser={setOpenUid} />}
       <Toast note={note} onDone={() => setNote(null)} />
     </div>
   );

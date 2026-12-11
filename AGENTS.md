@@ -142,7 +142,7 @@ database. No custom backend server besides Next.js route handlers.
 `broadcast`/`broadcasts`, `config/app`, `config/premium` (public), `premium/{uid}` (server/admin
 only), `billingCustomers/*` (server only, never readable from a browser; `billing/health` is a write test, `billing/terms` notes a missing Stripe terms URL),
 `billingEvents/{evt}` (server only: Stripe webhook dedupe + log, 90 days), `billingFlags/{uid}` (server only: disputes, fraud warnings, refunds), `billingAudit/{id}` (server only: admin money actions, 2 years),
-`reviews/{uid}`, `seo/site` (public), `teamAlerts/{kind_id}` (server only, no rule = no client access: one doc per team alert email sent, for dedupe), `groups/{gid}` (+ `msgs`), `teaRooms/{feed}/posts/{pid}` (+ `comments`;
+`reviews/{uid}`, `seo/site` (public), `ipSeen/{uid}` (server only, no rule: latest IP + Vercel IP location + up to 10 earlier addresses, shown in Admin → Users), `teamAlerts/{kind_id}` (server only, no rule = no client access: one doc per team alert email sent, for dedupe), `groups/{gid}` (+ `msgs`), `teaRooms/{feed}/posts/{pid}` (+ `comments`;
 server-written), server-only `teaAuthors`, `teaLimits`, `teaReacts`, `teaReports`, `teaHidden`, `teaFlags`.
 
 ### Groups and Tea Room
@@ -259,7 +259,7 @@ used and can be deleted.) Firebase web config in `lib/social/config.js` is publi
 
 `build` (deployed commit), `tea` (Tea Room actions), `feedback` (website reports/contact → Firestore REST + email), `netid`,
 `oembed`, `mac-release`, `subscribe` (newsletter opt-in), `billing/{checkout,portal,status}`,
-`stripe/webhook`, `account/delete`, `notify/joined` (new-member team alert), `admin/{usage,email,marketing,premium,stripe,seo,indexnow,tea,team}`. Admin routes check the
+`stripe/webhook`, `account/delete`, `notify/joined` (new-member team alert), `seen` (signed-in app reports in → IP + location into `ipSeen`), `admin/{usage,email,marketing,premium,stripe,seo,indexnow,tea,team,people}`. Admin routes check the
 caller's Firebase ID token with `lib/adminAuth.js` (reads `admins/{uid}` with that token).
 
 ## 7. Rules and conventions
@@ -445,6 +445,13 @@ Newest first. Add an entry for every piece of work.
   shop/gifts, people on your network, Mac app + dmg CI, branded Windows runtime, leaderboard,
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
+
+### 2026-12-11 Admin → Users: friends, IP addresses and locations
+- `lib/seen.js` + `POST /api/seen`: after sign-in the app (web, Hub, phone) pings the server at most once an hour per device (`reportSeen` in social.js, 6 s after the profile loads, skipped in test mode). The server checks the Firebase token, reads the IP from `x-real-ip` / `x-forwarded-for` and the location from Vercel's `x-vercel-ip-*` headers (country, region, city, time zone, lat/lon), and writes `ipSeen/{uid}` with the service account: latest address + up to 10 earlier ones (first/last seen, count, app). Same person + same IP within an hour is skipped in memory (saves writes).
+- `GET /api/admin/people` (admins only): all `ipSeen` docs for the users table (cached 2 min per server; one read per person); `?uid=` → that person's friends (`users/{uid}/friends`, owner-only in the rules) + their `ipSeen` doc. `POST {action:'forget'}` deletes `ipSeen/{uid}` (called when an admin removes a profile).
+- AdminApp → Users: new Location column (flag, city, IP), search by IP or place, CSV gains ip/city/region/country/ip_seen. User drawer: "IP and location" box (copyable IP, place, map link, time zone, app, first recorded, earlier addresses) and "Friends" box (click to open a friend).
+- Account deletion also deletes `ipSeen/{uid}`. No Firestore rules change (no rule = no client access).
+- Privacy page doesn't mention IP logging yet: the owner decides the wording.
 
 ### 2026-12-02 Tea Room comment replies + reminder bell
 - Tea Room: ↩ Reply on every comment. Client sends `re: <comment id>`; `teaAction` builds `re {id, n, t}` from the real comment (mask name for anonymous ones, 80-char snippet), so quotes can't be faked. Replies are indented, the quote jumps to the original (glow), "N replies" count, "comment removed" when the original is gone. The replied-to author gets a web push ("<name or mask> replied to your comment") via `pushTo` in app/api/tea/route.js. No rules change (tea writes are server-only).
