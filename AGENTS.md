@@ -452,7 +452,7 @@ Newest first. Add an entry for every piece of work.
 - AdminApp → Users: new Location column (flag, city, IP), search by IP or place, CSV gains ip/city/region/country/ip_seen. User drawer: "IP and location" box (copyable IP, place, map link, time zone, app, first recorded, earlier addresses) and "Friends" box (click to open a friend).
 - Account deletion also deletes `ipSeen/{uid}`. No Firestore rules change (no rule = no client access).
 - Privacy page doesn't mention IP logging yet: the owner decides the wording.
-- New-member alert email (`alertJoined`) now also shows region + IP address, and goes To the founders (`JOINED_TO` in lib/teamAlerts.js) with hello@meetnibble.com in Cc (`sendMail` gained `cc`). Other alerts still go to hello@ only.
+- New-member alert email (`alertJoined`) now also shows region + IP address, and goes To the founders (`JOINED_TO` in lib/teamAlerts.js: Uvindu + Wageesha's Gmail) with hello@meetnibble.com in Cc (`sendMail` gained `cc`). Other alerts still go to hello@ only.
 - Admin → Users → "📧 Email recent sign-ups": asks for 1–90 days, `POST /api/admin/people {action:'digest', days}` → `sendRecentDigest` emails one list (newest 50: username, place, IP, pet, how they found Nibble, joined) to the same addresses. One per minute per server.
 
 ### 2026-12-02 Tea Room comment replies + reminder bell
