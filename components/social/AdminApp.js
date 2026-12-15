@@ -339,6 +339,66 @@ const SORTS = [['online', 'Online first'], ['new', 'Newest'], ['seen', 'Last see
 
 const placeOf = (x) => (x ? [x.city, x.region && x.region !== x.city && !/^[0-9]+$/.test(x.region) ? x.region : '', x.country ? countryName(x.country) : ''].filter(Boolean).join(', ') : '');
 
+
+// Users → Removed profiles: undo a Remove (30 days), or rebuild a profile removed before copies were kept
+function RemovedBox({ social, toast }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [name, setName] = useState('');
+  const [uid, setUid] = useState('');
+  const load = () => { setErr(''); social.admin.removedProfiles().then((r) => setList(r.removed || []), (x) => { setList([]); setErr(niceError(x)); }); };
+  useEffect(() => { if (open) load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = () => { if (open) load(); }; window.addEventListener('nibble-removed', f); return () => window.removeEventListener('nibble-removed', f); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restore = async (r) => {
+    if (!confirm(`Restore @${r.username}? Their profile, pet, bio and reminders come back exactly as they were.`)) return;
+    setBusy(r.uid);
+    try { await social.admin.restoreProfile(r.uid); toast({ text: `@${r.username} is back 🎉` }); load(); }
+    catch (x) { toast({ err: true, text: niceError(x) }); }
+    setBusy('');
+  };
+  const recover = async (e) => {
+    e.preventDefault();
+    const n = name.trim().replace(/^@/, '');
+    if (!n) return;
+    if (!confirm(`Bring back @${n}'s account?\n\nTheir friends, points, Premium, groups and Tea Room posts come back. Their pet name, look and bio were deleted, so they'll pick those again.`)) return;
+    setBusy('recover');
+    try { const r = await social.admin.recoverProfile(n, uid.trim()); toast({ text: `@${r.username} is back 🎉 They can sign in as before.` }); setName(''); setUid(''); }
+    catch (x) { toast({ err: true, text: niceError(x) }); }
+    setBusy('');
+  };
+  return (
+    <div className="ad-removed">
+      <button type="button" className="ad-removed-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span>🗂 Removed profiles <small>undo a Remove within 30 days</small></span><span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="ad-removed-body">
+          {err && <p className="ad-alert">{err}</p>}
+          {list === null && <p className="sa-sub">Loading…</p>}
+          {list && !list.length && !err && <p className="sa-sub">Nothing removed in the last 30 days.</p>}
+          {list && list.map((r) => (
+            <div key={r.uid} className="ad-removed-row">
+              <span><b>@{r.username || '?'}</b><small>removed {ago(r.at)}{r.by ? ` by @${r.by}` : ''} · kept until {fmtDate(r.until)}</small></span>
+              <button className="btn small" disabled={!!busy} onClick={() => restore(r)}>{busy === r.uid ? '…' : '↩ Restore'}</button>
+            </div>
+          ))}
+          <form className="ad-recover" onSubmit={recover}>
+            <b>Removed before this list existed?</b>
+            <p className="sa-sub">Type their old username. Nibble finds the account in an admin’s friends list (or paste their UID from Firebase → Authentication) and gives it back its username. They sign in as usual and everything tied to the account is there.</p>
+            <div className="ad-recover-row">
+              <input className="ad-search" value={name} onChange={(e) => setName(e.target.value)} placeholder="@old username" maxLength={21} aria-label="Old username" />
+              <input className="ad-search" value={uid} onChange={(e) => setUid(e.target.value)} placeholder="UID (optional)" maxLength={40} aria-label="User UID (optional)" />
+              <button className="btn small" disabled={!!busy || !name.trim()}>{busy === 'recover' ? '…' : 'Bring back'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen, social, toast }) {
   const [sending, setSending] = useState(false);
   const emailRecent = async () => {
@@ -402,6 +462,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
           <button key={k} className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setLimit(50); }}>{l}<em>{counts[k]}</em></button>
         ))}
       </div>
+      <RemovedBox social={social} toast={toast} />
       {seenErr && <div className="ad-alert">Couldn’t load IP addresses and locations: {seenErr} <button className="sa-link" onClick={reloadSeen}>Try again</button></div>}
       <div className="ad-thead"><span>User</span><span>Status</span><span>App</span><span>Points</span><span>Location</span><span>Joined</span><span>Last seen</span></div>
       {shown.slice(0, limit).map((u) => {
@@ -487,7 +548,12 @@ function UserDrawer({ u, ban, social, me, toast, onClose, minVersion, users, ope
           {ban
             ? <button className="btn small" disabled={!!busy} onClick={() => run('ban', () => social.admin.unban(u.uid), `@${u.username} can use Nibble again`)}>{busy === 'ban' ? '…' : '✓ Lift suspension'}</button>
             : <button className="btn small ghost warn" disabled={self || !!busy} onClick={() => { const r = prompt(`Suspend @${u.username}? They won't be able to chat, poke or appear online.\n\nReason (optional, they won't see it):`); if (r !== null) run('ban', () => social.admin.ban(u.uid, u.username, r), `@${u.username} suspended`); }}>{busy === 'ban' ? '…' : '⏸ Suspend'}</button>}
-          <button className="btn small ghost danger" disabled={self || !!busy} onClick={() => confirm(`Delete @${u.username}'s profile? Their username becomes free again. This can't be undone.`) && run('del', async () => { await social.admin.removeUser(u.uid, u.username); social.admin.forgetSeen(u.uid).catch(() => {}); onClose(); }, `Removed @${u.username}`)}>{busy === 'del' ? '…' : '🗑 Remove'}</button>
+          <button className="btn small ghost danger" disabled={self || !!busy} onClick={() => {
+            const typed = prompt(`Remove @${u.username}'s profile?\n\nTheir username becomes free and they can't be found until it's restored. Friends, points, Premium and posts stay. You can undo this for 30 days in Users → Removed profiles.\n\nType ${u.username} to confirm:`);
+            if (typed === null) return;
+            if (typed.trim().toLowerCase().replace(/^@/, '') !== u.username.toLowerCase()) { toast({ err: true, text: 'The username didn’t match, so nothing was removed.' }); return; }
+            run('del', async () => { await social.admin.removeProfile(u.uid, u.username); window.dispatchEvent(new Event('nibble-removed')); onClose(); }, `Removed @${u.username}. Undo in Users → Removed profiles.`);
+          }}>{busy === 'del' ? '…' : '🗑 Remove'}</button>
         </div>
         {self && <p className="ad-foot">You can't suspend or remove your own account.</p>}
       </aside>

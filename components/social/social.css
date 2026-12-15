@@ -1678,3 +1678,15 @@ td.sx-btns { justify-content: flex-end; }
 .ad-friend small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ad-friend-x { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); }
 @media (max-width: 860px) { .ad-row-loc { display: none; } }
+
+/* Admin → Users → Removed profiles */
+.ad-removed { border: 1px solid var(--line); border-radius: 14px; margin: 10px 0 12px; overflow: hidden; }
+.ad-removed-head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-weight: 700; }
+.ad-removed-head small { font-weight: 500; color: var(--muted); margin-left: 8px; }
+.ad-removed-head:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.ad-removed-body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ad-removed-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.ad-removed-row small { display: block; color: var(--muted); font-size: 12px; }
+.ad-recover { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.ad-recover-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ad-recover-row input { flex: 1; min-width: 140px; }

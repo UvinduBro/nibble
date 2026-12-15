@@ -3,12 +3,17 @@
 //   GET ?uid=<uid>     → { friends: [{ uid, username, since }], seen: <ipSeen doc or null> } for the drawer
 //   POST { action: 'forget', uid } → deletes ipSeen/{uid} (used when an admin removes a profile)
 //   POST { action: 'digest' } → emails the founders (Cc hello@) the 3 newest members
+//   GET ?removed=1     → profiles removed in the last 30 days (lib/removedUsers.js)
+//   POST { action: 'remove', uid } → keep a 30-day copy, then remove the profile
+//   POST { action: 'restore', uid } → put a removed profile back
+//   POST { action: 'recover', username, uid? } → rebuild a profile removed before copies were kept
 // Friends lists are owner-only in the Firestore rules and ipSeen has no rule at all, so this route reads
 // them with the service account after checking the caller is an admin.
 import { adminUid, bearer } from '../../../../lib/adminAuth';
 import { fsGet, fsDelete, fsQuery, serviceKey } from '../../../../lib/gcp';
 import { SEEN_COL } from '../../../../lib/seen';
 import { sendRecentDigest } from '../../../../lib/teamAlerts';
+import { removeProfile, restoreProfile, recoverByName, listRemoved } from '../../../../lib/removedUsers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -36,6 +41,7 @@ export async function GET(req) {
   const g = await gate(req); if (g.no) return g.no;
   const uid = new URL(req.url).searchParams.get('uid') || '';
   try {
+    if (new URL(req.url).searchParams.get('removed') === '1') return Response.json({ removed: await listRemoved() }, { headers: h });
     if (uid) {
       if (!UID_RE.test(uid)) return bad('Unknown user.');
       const [friends, seen] = await Promise.all([
@@ -72,6 +78,22 @@ export async function POST(req) {
     } catch (e) {
       console.error('people digest:', e && e.message);
       return bad(FS_ERR, 502);
+    }
+  }
+  if (body.action === 'remove' || body.action === 'restore' || body.action === 'recover') {
+    const target = String(body.uid || '');
+    if (body.action !== 'recover' && !UID_RE.test(target)) return bad('Unknown user.');
+    if (body.action === 'remove' && target === g.uid) return bad('You can’t remove your own account.');
+    try {
+      const me = await fsGet('users/' + g.uid).catch(() => null);
+      const r = body.action === 'remove' ? await removeProfile(target, (me && me.username) || g.uid)
+        : body.action === 'restore' ? await restoreProfile(target)
+        : await recoverByName({ username: body.username, uid: target, adminUid: g.uid });
+      if (body.action === 'remove') all = { at: 0, data: null };
+      return Response.json({ ok: true, ...r }, { headers: h });
+    } catch (e) {
+      console.error('people ' + body.action + ':', e && e.message);
+      return e && e.status ? bad(e.message, e.status) : bad(FS_ERR, 502);
     }
   }
   const uid = String(body.uid || '');
