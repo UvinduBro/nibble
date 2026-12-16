@@ -687,38 +687,14 @@ body:has(.lp[data-theme='light']) { background: #f4f8f6; }
 .hx-brand { margin: 22px 0 -10px; font: 700 clamp(18px, 2vw, 22px)/1.2 var(--display); letter-spacing: -0.01em; color: var(--c-mint); }
 .hx-hero .lp-pill .pv { margin-left: -6px; }
 
-/* ---------- home: "From Colombo to desktops everywhere" map (components/landing/WhereMap.js) ---------- */
-.wm-map { position: relative; max-width: 1080px; margin: 0 auto; padding: clamp(10px, 2.4vw, 26px); border-radius: 28px; background: radial-gradient(120% 90% at 72% 48%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%), var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
-.wm-map svg { display: block; width: 100%; height: auto; overflow: visible; }
-.wm-dots circle { fill: var(--ink-3); opacity: 0.32; }
-.wm-arc { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.85; }
-.wm-map.go .wm-arc { animation: wm-draw 1.6s cubic-bezier(0.3, 0.6, 0.2, 1) both; animation-delay: calc(0.25s + var(--i) * 0.09s); }
-@keyframes wm-draw { to { stroke-dashoffset: 0; } }
-.wm-flyer { fill: var(--pink); filter: drop-shadow(0 0 4px var(--pink)); opacity: 0; }
-.wm-map.go .wm-flyer { animation: wm-in 0.3s both; animation-delay: calc(1.2s + var(--i) * 0.09s); }
-@keyframes wm-in { to { opacity: 1; } }
-.wm-pin { fill: var(--accent); opacity: 0; }
-.wm-map.go .wm-pin { animation: wm-in 0.4s both; animation-delay: calc(1.3s + var(--i) * 0.09s); }
-.wm-ping { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.wm-map.go .wm-ping { animation: wm-ping 2.6s ease-out infinite; animation-delay: calc(1.6s + var(--i) * 0.21s); }
-.wm-ping.home { stroke: var(--pink); }
-.wm-map.go .wm-ping.home { animation-delay: 0s; animation-duration: 2s; }
-@keyframes wm-ping { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(4.2); } }
-.wm-home { fill: var(--pink); stroke: var(--bg); stroke-width: 2; }
-.wm-homeglow { opacity: 0.9; }
-.wm-route { transition: opacity 0.25s; }
-.wm-route.dim { opacity: 0.18; }
-.wm-route.hot .wm-arc { stroke-width: 3; opacity: 1; }
-.wm-route.hot .wm-pin { r: 6; }
-.wm-tip rect { fill: var(--ink); }
-.wm-tip text { fill: var(--bg); font: 700 13px var(--body); }
-.wm-pet { position: absolute; transform: translate(-50%, -100%); margin-top: -4px; pointer-events: none; display: flex; flex-direction: column; align-items: center; }
-.wm-pet em { font: 700 11px/1 var(--body); font-style: normal; color: var(--bg); background: var(--pink); padding: 3px 8px; border-radius: 999px; margin-top: -6px; box-shadow: 0 4px 12px color-mix(in srgb, var(--pink) 40%, transparent); }
-.wm-list { list-style: none; padding: 0; margin: 28px auto 0; max-width: 1080px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* ---------- home: "From Colombo to desktops everywhere" globe (components/landing/WhereMap.js) ---------- */
+.wm-globe { position: relative; width: min(640px, 100%); margin: 0 auto; }
+.wm-globe canvas { display: block; width: 100%; aspect-ratio: 1; cursor: grab; touch-action: pan-y; }
+.wm-globe canvas:active { cursor: grabbing; }
+.wm-list { list-style: none; padding: 0; margin: 8px auto 0; max-width: 1080px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wm-list li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px 7px 9px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 14.5px; font-weight: 600; cursor: default; transition: border-color 0.2s, transform 0.2s; }
 .wm-list li:hover, .wm-list li:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
 .wm-list li img { width: 21px; height: 14px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line-2); object-fit: cover; flex: none; }
 .wm-list li.home { border-color: color-mix(in srgb, var(--pink) 50%, transparent); background: color-mix(in srgb, var(--pink) 10%, var(--surface)); }
 .wm-list li small { font-size: 11px; font-weight: 700; color: var(--pink); }
-@media (max-width: 640px) { .wm-map { border-radius: 20px; } .wm-pet { transform: translate(-50%, -100%) scale(0.7); transform-origin: bottom center; } .wm-list li { font-size: 13.5px; padding: 6px 11px 6px 8px; } }
-@media (prefers-reduced-motion: reduce) { .wm-arc { stroke-dashoffset: 0; } .wm-map.go .wm-arc, .wm-map.go .wm-ping, .wm-map.go .wm-flyer { animation: none; } .wm-flyer { display: none; } .wm-pin { opacity: 1; } }
+@media (max-width: 640px) { .wm-list li { font-size: 13.5px; padding: 6px 11px 6px 8px; } }
