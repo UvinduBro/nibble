@@ -182,24 +182,24 @@ export default function WhereMap() {
   const n = (countries || []).length;
   return (
     <section className="lp-sec wm" aria-labelledby="wm-title" ref={wrap}>
-      <div className="lp-wrap">
-        <header className="lp-head center">
+      <div className="lp-wrap wm-split">
+        <div className="wm-text">
           <span className="lp-kicker">Sri Lanka and beyond</span>
           <h2 id="wm-title">From Colombo to desktops everywhere.</h2>
           <p>{countries && n > 1 ? `Nibble started on one desk in Colombo. Today pets are walking across screens in ${n} countries.` : 'Nibble started on one desk in Colombo, and now it’s on desktops around the world.'}</p>
-        </header>
+          <ul className="wm-list" aria-label="Countries where people use Nibble">
+            {(countries || [HOME]).map((c) => (
+              <li key={c} className={c === HOME ? 'home' : ''} tabIndex={0} onMouseEnter={() => setHot(c === HOME ? '' : c)} onMouseLeave={() => setHot('')} onFocus={() => setHot(c === HOME ? '' : c)} onBlur={() => setHot('')}>
+                <img src={`/flags/${c}.svg`} alt="" width="21" height="14" loading="lazy" />
+                {nameOf(c)}
+                {c === HOME && <small>home</small>}
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="wm-globe">
           <canvas ref={canvas} role="img" aria-label={`Spinning globe with arcs from Colombo to ${n > 1 ? n - 1 : 'other'} countries where people use Nibble. Drag to turn it.`} />
         </div>
-        <ul className="wm-list" aria-label="Countries where people use Nibble">
-          {(countries || [HOME]).map((c) => (
-            <li key={c} className={c === HOME ? 'home' : ''} tabIndex={0} onMouseEnter={() => setHot(c === HOME ? '' : c)} onMouseLeave={() => setHot('')} onFocus={() => setHot(c === HOME ? '' : c)} onBlur={() => setHot('')}>
-              <img src={`/flags/${c}.svg`} alt="" width="21" height="14" loading="lazy" />
-              {nameOf(c)}
-              {c === HOME && <small>home</small>}
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
