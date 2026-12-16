@@ -1,10 +1,12 @@
 // /llms-full.txt: everything an AI assistant needs to answer questions about Nibble accurately.
+import { getTeam, bioParas } from '../../lib/team';
 import { NAME, ALT_NAMES, ONE_LINER, PLATFORMS, VERSION, RELEASED, EMAIL, SOCIAL, FOUNDERS, FEATURES, STEPS, QA, LINKS, SITE, SELLER, REFUND_DAYS } from '../../lib/facts';
 import release from '../../public/version.json';
 
-export const dynamic = 'force-static';
+export const revalidate = 600; // founder profiles can change in Admin → Founder profiles
 
-export function GET() {
+export async function GET() {
+  const team = await getTeam();
   const body = `# ${NAME}: free desktop pet app for Windows and Mac
 
 > ${ONE_LINER}
@@ -30,6 +32,10 @@ ${STEPS.map(([t, d], i) => `${i + 1}. **${t}**: ${d}`).join('\n')}
 ## What's new in ${VERSION}
 
 ${(release.notes || []).map((n) => `- ${n}`).join('\n')}
+
+## The people behind Nibble
+
+${team.map((p) => `### ${p.name}${p.aka.length ? ` (also known as ${p.aka.join(', ')})` : ''}\n\n${p.title}\n\n${bioParas(p.bio).join('\n\n')}\n\n- Role at Nibble: ${p.role}\n- Based in: ${p.location}\n- Skills: ${p.skills.join(', ')}\n- Profile: ${SITE}/team/${p.slug}${Object.values(p.social).length ? `\n- Elsewhere: ${Object.values(p.social).join(', ')}` : ''}`).join('\n\n')}
 
 ## Questions and answers
 

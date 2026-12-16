@@ -1690,3 +1690,20 @@ td.sx-btns { justify-content: flex-end; }
 .ad-recover { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .ad-recover-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .ad-recover-row input { flex: 1; min-width: 140px; }
+
+/* Admin → Founder profiles */
+.fd-card { padding: 0; overflow: hidden; }
+.fd-head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+.fd-head img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+.fd-head span { flex: 1; min-width: 0; } .fd-head small { display: block; color: var(--muted); font-size: 12.5px; }
+.fd-head em { font-style: normal; color: var(--muted); }
+.fd-head:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.fd-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 18px 18px; }
+.fd-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
+.fd-form label small { font-weight: 500; color: var(--muted); }
+.fd-form .wide { grid-column: 1 / -1; }
+.fd-form textarea { font: inherit; font-weight: 400; font-size: 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--text); resize: vertical; }
+.fd-soc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+.fd-soc > b { grid-column: 1 / -1; font-size: 13px; }
+.fd-save { display: flex; justify-content: flex-end; margin: 4px 0 20px; }
+@media (max-width: 760px) { .fd-form, .fd-soc { grid-template-columns: 1fr; } }

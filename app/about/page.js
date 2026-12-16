@@ -1,6 +1,7 @@
 import { Story, Team } from '../../components/About';
 import { pageMetadata } from '../../lib/seo';
 import { orgLd, crumbsLd, ldJson, SITE, ONE_LINER } from '../../lib/facts';
+import { getTeam } from '../../lib/team';
 import '../landing.css';
 import { SiteHeader, SiteFooter } from '../../components/landing/HomeParts';
 
@@ -9,7 +10,9 @@ export function generateMetadata() {
 }
 
 // /about: the story of Nibble and the two people who make it (moved off the home page)
-export default function AboutPage() {
+export const revalidate = 600;
+export default async function AboutPage() {
+  const team = await getTeam();
   return (
     <div className="lp" data-theme="dark">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson([
@@ -37,7 +40,7 @@ export default function AboutPage() {
               <h2>Made by two people in Colombo.</h2>
               <p>Nibble is a small, independent project. We design it, build it, test it and answer every message ourselves.</p>
             </header>
-            <Team />
+            <Team people={team} />
           </div>
         </section>
 

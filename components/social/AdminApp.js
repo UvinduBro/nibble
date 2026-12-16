@@ -2078,6 +2078,69 @@ function TeaTab({ social, state, users, toast, go, setOpenUid }) {
 }
 
 
+
+// ---------- Founder profiles (/team/<slug>) ----------
+const SOCIAL_FIELDS = [['linkedin', 'LinkedIn'], ['x', 'X'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['github', 'GitHub'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['website', 'Website']];
+function FoundersTab({ social, toast }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [open, setOpen] = useState('');
+  useEffect(() => {
+    social.admin.founders().then((r) => {
+      setData(r.people.map((p) => ({ ...p, aka: (p.aka || []).join(', '), skills: (p.skills || []).join(', '), social: { ...p.social } })));
+      setOpen((r.people[0] || {}).slug || '');
+    }, (e) => setErr(niceError(e)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (slug, k, v) => setData((d) => d.map((p) => (p.slug === slug ? { ...p, [k]: v } : p)));
+  const setSoc = (slug, k, v) => setData((d) => d.map((p) => (p.slug === slug ? { ...p, social: { ...p.social, [k]: v } } : p)));
+  const save = async () => {
+    setBusy('save');
+    try {
+      const people = Object.fromEntries(data.map((p) => [p.slug, { ...p, aka: p.aka.split(','), skills: p.skills.split(','), social: Object.fromEntries(Object.entries(p.social).filter(([, v]) => String(v || '').trim())) }]));
+      await social.admin.saveFounders(people);
+      toast({ text: 'Saved. The profiles update within a minute.' });
+    } catch (e) { toast({ err: true, text: niceError(e) }); }
+    setBusy('');
+  };
+  if (err) return <div className="sa-card"><p className="ad-alert">{err}</p></div>;
+  if (!data) return <div className="sa-card"><p className="sa-sub">Loading…</p></div>;
+  return (
+    <>
+      {data.map((p) => (
+        <div key={p.slug} className="sa-card fd-card">
+          <button type="button" className="fd-head" onClick={() => setOpen(open === p.slug ? '' : p.slug)} aria-expanded={open === p.slug}>
+            <img src={p.photo} alt="" width="48" height="48" />
+            <span><b>{p.name}</b><small>meetnibble.com/team/{p.slug}</small></span>
+            <a className="sa-link" href={`/team/${p.slug}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Open page ↗</a>
+            <em aria-hidden="true">{open === p.slug ? '▴' : '▾'}</em>
+          </button>
+          {open === p.slug && (
+            <div className="fd-form">
+              <label>Full name<input className="ad-search" value={p.name} maxLength={60} onChange={(e) => set(p.slug, 'name', e.target.value)} /></label>
+              <label>Card role <small>(under the name on About)</small><input className="ad-search" value={p.role} maxLength={60} onChange={(e) => set(p.slug, 'role', e.target.value)} /></label>
+              <label>Card tag<input className="ad-search" value={p.tag} maxLength={20} onChange={(e) => set(p.slug, 'tag', e.target.value)} /></label>
+              <label className="wide">Headline <small>(one sentence under the name on the profile)</small><input className="ad-search" value={p.title} maxLength={160} onChange={(e) => set(p.slug, 'title', e.target.value)} /></label>
+              <label className="wide">Bio <small>(blank line between paragraphs; start with the full name)</small><textarea rows={7} value={p.bio} maxLength={2400} onChange={(e) => set(p.slug, 'bio', e.target.value)} /></label>
+              <label className="wide">What they do <small>(comma-separated)</small><input className="ad-search" value={p.skills} onChange={(e) => set(p.slug, 'skills', e.target.value)} /></label>
+              <label>Also known as <small>(comma-separated)</small><input className="ad-search" value={p.aka} onChange={(e) => set(p.slug, 'aka', e.target.value)} /></label>
+              <label>Location<input className="ad-search" value={p.location} maxLength={60} onChange={(e) => set(p.slug, 'location', e.target.value)} /></label>
+              <label className="wide">Photo <small>(a link starting with https://, or /team/… on this site)</small><input className="ad-search" value={p.photo} maxLength={300} onChange={(e) => set(p.slug, 'photo', e.target.value)} /></label>
+              <div className="wide fd-soc">
+                <b>Profile links</b>
+                {SOCIAL_FIELDS.map(([k, l]) => (
+                  <label key={k}>{l}<input className="ad-search" value={p.social[k] || ''} placeholder="https://…" maxLength={300} onChange={(e) => setSoc(p.slug, k, e.target.value)} /></label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="fd-save"><button className="btn" disabled={!!busy} onClick={save}>{busy ? 'Saving…' : 'Save profiles'}</button></div>
+    </>
+  );
+}
+
 // ---------- Team (who can open this dashboard) ----------
 function TeamTab({ social, state, toast }) {
   const [list, setList] = useState(null);
@@ -2138,6 +2201,7 @@ const NAV = [
     ['stripe', 'Stripe', '💳', 'Run payments without opening Stripe: balance and payouts, every payment, members and their subscriptions, invoices, refunds, disputes, fraud warnings, block lists and an audit log.', ['Search by @username, email or any Stripe id; “Open person” shows everything about one buyer.', 'Refunds within 14 days are always granted (our refund policy). A full refund of their latest payment ends their Premium.', 'Answer disputes before the deadline: the form is pre-filled from Nibble’s records.', 'Every action asks why and is saved in Activity → Admin actions.', 'Bank details, payout schedule, Radar rules and tax still live in the Stripe dashboard.']],
   ]],
   ['Grow', [
+    ['founders', 'Founder profiles', '🪪', 'The profile pages for the people behind Nibble (meetnibble.com/team/…). They aren’t in the menu or footer, but Google and AI answers find them, and the cards on About open them.', ['Write the bio in plain sentences with the full name in the first one: that’s what search results and AI answers quote.', 'Only add real profile links (LinkedIn, X, Instagram…): they tell Google these profiles belong to the same person.', 'Leave a blank line between paragraphs in the bio.', 'Changes show on the site within a minute of saving.']],
     ['seo', 'SEO', '🔎', 'How Nibble looks on Google and when shared: page titles, descriptions and share images.', ['Titles: 30–60 characters. Descriptions: 120–160.', 'After big changes, ask Google to re-crawl from Search Console → URL inspection.', 'Use Facebook’s Sharing Debugger to refresh old share previews.']],
   ]],
   ['System', [
@@ -2259,6 +2323,7 @@ function Dashboard({ social, state }) {
         {tab === 'email' && <EmailTab social={social} toast={toast} draft={draft} setDraft={setDraft} />}
         {tab === 'marketing' && <MarketingTab social={social} state={state} toast={toast} />}
         {tab === 'seo' && <SeoTab social={social} toast={toast} />}
+        {tab === 'founders' && <FoundersTab social={social} toast={toast} />}
         {users && tab === 'stripe' && <StripeAdmin social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
         {users && tab === 'premium' && <PremiumTab social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
         {users && tab === 'usage' && <UsageTab social={social} state={state} users={list} toast={toast} />}
