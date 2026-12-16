@@ -3,7 +3,7 @@ import StoreBadges from '../components/landing/StoreBadges';
 import OldAnchors from '../components/landing/OldAnchors';
 import ProductHuntBadge from '../components/landing/ProductHuntBadge';
 import WhereMap from '../components/landing/WhereMap';
-import MakersIsland from '../components/landing/MakersIsland';
+import MakersSkyline from '../components/landing/MakersSkyline';
 import { getTeam } from '../lib/team';
 import { SitePage, Rise, Reviews, PricingSection, FinalSection, LOOKS, GAMES, jsonLd } from '../components/landing/HomeParts';
 import { approvedReviews } from '../lib/reviews';
@@ -182,11 +182,11 @@ export default async function Home() {
         </div>
       </Row>
 
-      {/* ---------- makers: dotted Sri Lanka + the two founders → /about, /team/* ---------- */}
+      {/* ---------- makers: dotted Colombo skyline + the two founders → /about, /team/* ---------- */}
       <section className="lp-sec">
         <div className="lp-wrap">
           <div className="mk" data-reveal>
-            <MakersIsland />
+            <MakersSkyline />
             <div className="mk-text">
               <span className="lp-kicker">Meet the makers</span>
               <h2>Made by two friends in Colombo, Sri Lanka.</h2>
