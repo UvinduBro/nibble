@@ -2,6 +2,7 @@ import PetFigure from '../components/PetFigure';
 import StoreBadges from '../components/landing/StoreBadges';
 import OldAnchors from '../components/landing/OldAnchors';
 import ProductHuntBadge from '../components/landing/ProductHuntBadge';
+import WhereMap from '../components/landing/WhereMap';
 import { SitePage, Rise, Reviews, PricingSection, FinalSection, LOOKS, GAMES, jsonLd } from '../components/landing/HomeParts';
 import { approvedReviews } from '../lib/reviews';
 import { getPlan } from '../lib/billing';
@@ -196,6 +197,8 @@ export default async function Home() {
           </a>
         </div>
       </section>
+
+      <WhereMap />
 
       {reviews.length > 0 && <Reviews list={reviews} />}
       <PricingSection plan={plan} />
