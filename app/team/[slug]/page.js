@@ -19,7 +19,7 @@ export async function generateMetadata({ params }) {
   if (!p) return {};
   const [first, ...rest] = p.name.split(' ');
   const tag = p.tag ? p.tag[0].toUpperCase() + p.tag.slice(1) : 'Team';
-  const title = `${p.name} | ${tag} of ${NAME}`; // e.g. "Uvindu Rajapakshe | Creator of Nibble"
+  const title = `${p.name} | ${tag} of ${NAME}`; // e.g. "Uvindu Rajapakshe | Founder of Nibble"
   const description = bioParas(p.bio)[0].slice(0, 158);
   return {
     title: { absolute: title.length > 60 ? `${p.name} | ${NAME}` : title },

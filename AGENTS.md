@@ -14,7 +14,7 @@ Read this first. It explains what Nibble is, how the pieces fit, where things li
 built (and why), and the rules to follow. Keep it up to date: when you finish a piece of work, add
 it to the **Changelog** at the bottom and update any section it touches.
 
-Owner: Uvindu Rajapakshe ("Uvi"). Co-creator and tester: Wageesha Ruvangi ("Wagee").
+Owner: Uvindu Rajapakshe ("Uvi"), founder. Co-founder: Wageesha Ruvangi ("Wagee").
 Made in Colombo, Sri Lanka. Live at **https://meetnibble.com** (Vercel project `nibble`).
 
 ### Start here (every session)
@@ -452,7 +452,7 @@ Newest first. Add an entry for every piece of work.
 
 ### 2026-12-16 Founder profile pages (/team/<slug>) + Admin → Founder profiles
 - `lib/team.js`: `DEFAULT_TEAM` (uvindu-rajapakshe, wageesha-ruvangi: name, tag, card role, headline, photo, location, also-known-as, bio, skills, social links), `cleanPerson`, `getTeam()` (reads `seo/team` via public REST, tag `team`, 10 min). Uvindu's links/bio come from his devs.lk profile; Wageesha's bio is modest and has no links yet (owner fills in).
-- `app/team/[slug]/page.js` (static, revalidate 600): profile card (photo, name H1, headline, location, aka, social buttons), About + "What X does" chips, rest of the team, CTA. **Not in the nav or footer** (only from the /about cards), but in `sitemap.xml`, llms.txt ("People") and llms-full.txt (full bios), with ProfilePage + Person JSON-LD (`@id …/team/<slug>#person`, alternateName, sameAs, knowsAbout, worksFor org, colleague) and OG `profile`; `orgLd().founder` links the same `@id`s. Title "Name | Creator of Nibble".
+- `app/team/[slug]/page.js` (static, revalidate 600): profile card (photo, name H1, headline, location, aka, social buttons), About + "What X does" chips, rest of the team, CTA. **Not in the nav or footer** (only from the /about cards), but in `sitemap.xml`, llms.txt ("People") and llms-full.txt (full bios), with ProfilePage + Person JSON-LD (`@id …/team/<slug>#person`, alternateName, sameAs, knowsAbout, worksFor org, colleague) and OG `profile`; `orgLd().founder` links the same `@id`s. Title "Name | Founder of Nibble" / "Name | Co-founder of Nibble" (tags/roles renamed from creator/co-creator on 2026-12-16).
 - /about cards (`components/About.js Team({people})`) open the profiles and show all social icons (LinkedIn, X, Instagram, Facebook, GitHub, YouTube, TikTok, Website).
 - Admin → Grow → **Founder profiles** (`FoundersTab`): edit everything per person; `GET/POST /api/admin/founders` writes `seo/team` with the service account (no rules change: `seo/*` is already public-read, client writes stay limited to `seo/site`) and revalidates /about, /team/*, llms files. Photo = a link (https or /team/… on the site); no upload.
 
