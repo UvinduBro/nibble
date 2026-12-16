@@ -3,6 +3,8 @@ import StoreBadges from '../components/landing/StoreBadges';
 import OldAnchors from '../components/landing/OldAnchors';
 import ProductHuntBadge from '../components/landing/ProductHuntBadge';
 import WhereMap from '../components/landing/WhereMap';
+import MakersIsland from '../components/landing/MakersIsland';
+import { getTeam } from '../lib/team';
 import { SitePage, Rise, Reviews, PricingSection, FinalSection, LOOKS, GAMES, jsonLd } from '../components/landing/HomeParts';
 import { approvedReviews } from '../lib/reviews';
 import { getPlan } from '../lib/billing';
@@ -59,7 +61,7 @@ function Screen({ label, children, className = '' }) {
 }
 
 export default async function Home() {
-  const [reviews, plan] = await Promise.all([approvedReviews(), getPlan({ revalidate: 300 })]);
+  const [reviews, plan, team] = await Promise.all([approvedReviews(), getPlan({ revalidate: 300 }), getTeam()]);
   // Premium prices go in the structured data only while Premium is really on sale
   const premium = plan.enabled ? buyable(plan) : [];
   return (
@@ -180,21 +182,26 @@ export default async function Home() {
         </div>
       </Row>
 
-      {/* ---------- makers → /about ---------- */}
+      {/* ---------- makers: dotted Sri Lanka + the two founders → /about, /team/* ---------- */}
       <section className="lp-sec">
         <div className="lp-wrap">
-          <a href="/about" className="hc-makers" data-reveal>
-            <div className="hc-makers-pets" aria-hidden>
-              <span><PetFigure skin="mojo" mood="idle" w={120} h={112} size={1.3} /><em>Uvi</em></span>
-              <span><PetFigure skin="peach" mood="sit" w={120} h={112} size={1.3} /><em>Wagee</em></span>
-            </div>
-            <div>
+          <div className="mk" data-reveal>
+            <MakersIsland />
+            <div className="mk-text">
               <span className="lp-kicker">Meet the makers</span>
               <h2>Made by two friends in Colombo, Sri Lanka.</h2>
-              <p>We read every message and ship new pets and fixes all the time.</p>
-              <span className="lp-btn sm">Read our story</span>
+              <p>Nibble is small and independent. We design it, build it and test it ourselves, read every message, and ship new pets and fixes all the time.</p>
+              <div className="mk-people">
+                {team.map((p) => (
+                  <a key={p.slug} href={`/team/${p.slug}`} className="mk-person">
+                    <img src={p.photo} alt="" width="48" height="48" loading="lazy" />
+                    <span><b>{p.name}</b><small>{p.role}</small></span>
+                  </a>
+                ))}
+              </div>
+              <a href="/about" className="lp-btn sm">Read our story</a>
             </div>
-          </a>
+          </div>
         </div>
       </section>
 
