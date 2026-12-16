@@ -399,6 +399,99 @@ function RemovedBox({ social, toast }) {
   );
 }
 
+// ---------- Countries report: where Nibble is used (IP location from ipSeen, else the sign-up answer) ----------
+function CountriesTab({ users, seen, seenErr, reloadSeen, social, openUser }) {
+  const [signups, setSignups] = useState(null);
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('people');
+  const [src, setSrc] = useState('both'); // both | ip | signup
+  const [openC, setOpenC] = useState('');
+  useEffect(() => { social.admin.signups().then(setSignups, () => setSignups([])); }, [social]);
+  const sign = useMemo(() => Object.fromEntries((signups || []).map((x) => [x.uid, x.country || ''])), [signups]);
+  const rows = useMemo(() => {
+    const m = new Map();
+    for (const u of users) {
+      const ip = seen && seen[u.uid] ? seen[u.uid].country : '';
+      const sc = sign[u.uid] || '';
+      const c = src === 'ip' ? ip : src === 'signup' ? sc : ip || sc;
+      const key = c || '??';
+      const r = m.get(key) || { code: key, people: [], cities: new Map(), ip: 0, signup: 0, online: 0, last: 0, new7: 0 };
+      const where = seen && seen[u.uid];
+      r.people.push({ u, city: where && where.country === key ? where.city : '', via: ip && ip === c ? 'ip' : sc ? 'signup' : '' });
+      if (where && where.city && where.country === key) r.cities.set(where.city, (r.cities.get(where.city) || 0) + 1);
+      if (ip && ip === c) r.ip++; else if (sc) r.signup++;
+      if (u.online) r.online++;
+      r.last = Math.max(r.last, u.lastSeen || 0);
+      if (u.createdAt && Date.now() - u.createdAt < 7 * 86400_000) r.new7++;
+      m.set(key, r);
+    }
+    return [...m.values()];
+  }, [users, seen, sign, src]);
+  const known = rows.filter((r) => r.code !== '??');
+  const total = users.length, located = known.reduce((t, r) => t + r.people.length, 0);
+  const name = (c) => (c === '??' ? 'Unknown' : countryName(c));
+  const needle = q.trim().toLowerCase();
+  let shown = rows.filter((r) => !needle || name(r.code).toLowerCase().includes(needle) || r.code.toLowerCase() === needle || [...r.cities.keys()].some((c) => c.toLowerCase().includes(needle)));
+  shown = [...shown].sort(sort === 'name' ? (a, b) => name(a.code).localeCompare(name(b.code)) : sort === 'new' ? (a, b) => b.new7 - a.new7 || b.people.length - a.people.length : sort === 'online' ? (a, b) => b.online - a.online || b.people.length - a.people.length : (a, b) => b.people.length - a.people.length);
+  const top = [...known].sort((a, b) => b.people.length - a.people.length)[0];
+  const max = Math.max(1, ...rows.map((r) => r.people.length));
+  const exportCsv = () => {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['country_code', 'country', 'people', 'share_percent', 'online_now', 'new_7_days', 'from_ip', 'from_signup', 'top_cities'].join(',')];
+    for (const r of shown) lines.push([r.code, name(r.code), r.people.length, total ? ((r.people.length / total) * 100).toFixed(1) : 0, r.online, r.new7, r.ip, r.signup, [...r.cities.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, n]) => `${c} (${n})`).join('; ')].map(esc).join(','));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = `nibble-countries-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const loading = seen === null || signups === null;
+  return (
+    <>
+      <div className="ga-kpis">
+        <div className="ga-kpi"><small>Countries</small><b>{loading ? '…' : known.length}</b></div>
+        <div className="ga-kpi"><small>People with a country</small><b>{loading ? '…' : located}</b><em className="up"><span>of {total} accounts</span></em></div>
+        <div className="ga-kpi"><small>Top country</small><b style={{ fontSize: 20 }}>{top ? `${flag(top.code)} ${name(top.code)}` : '—'}</b>{top && <em className="up"><span>{top.people.length} people</span></em>}</div>
+        <div className="ga-kpi"><small>New countries this week</small><b>{loading ? '…' : known.filter((r) => r.new7 === r.people.length && r.new7 > 0).length}</b><em className="up"><span>only new members there</span></em></div>
+      </div>
+      <div className="sa-card ad-users">
+        <div className="ad-toolbar">
+          <input className="ad-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍  Search a country, code or city…" aria-label="Search countries" />
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+            <option value="people">Most people</option><option value="new">Most new this week</option><option value="online">Most online now</option><option value="name">A–Z</option>
+          </select>
+          <select value={src} onChange={(e) => setSrc(e.target.value)} aria-label="Where the country comes from">
+            <option value="both">Where they connect from (else sign-up answer)</option><option value="ip">Only where they connect from</option><option value="signup">Only their sign-up answer</option>
+          </select>
+          <button className="btn small ghost" onClick={exportCsv} disabled={!shown.length}>⬇ CSV</button>
+        </div>
+        {seenErr && <div className="ad-alert">Couldn’t load locations: {seenErr} <button className="sa-link" onClick={reloadSeen}>Try again</button></div>}
+        {loading && <p className="sa-sub">Loading…</p>}
+        {!loading && !shown.length && <p className="sa-empty">No country matches “{q}”.</p>}
+        {!loading && shown.map((r) => (
+          <div key={r.code} className={'ct-row' + (openC === r.code ? ' open' : '')}>
+            <button type="button" className="ct-head" onClick={() => setOpenC(openC === r.code ? '' : r.code)} aria-expanded={openC === r.code}>
+              <span className="ct-name">{r.code !== '??' ? <img src={`/flags/${r.code}.svg`} alt="" width="24" height="16" /> : <span className="ct-q">?</span>}<b>{name(r.code)}</b><small>{r.code !== '??' ? r.code : 'no location yet'}</small></span>
+              <span className="ct-bar"><i style={{ width: `${(r.people.length / max) * 100}%` }} /></span>
+              <span className="ct-num"><b>{r.people.length}</b><small>{total ? Math.round((r.people.length / total) * 100) : 0}%</small></span>
+              <span className="ct-meta">{r.online > 0 && <em className="ad-tag ok">{r.online} online</em>}{r.new7 > 0 && <em className="ad-tag vio">+{r.new7} this week</em>}</span>
+              <span className="ct-cities">{[...r.cities.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${c}${n > 1 ? ` (${n})` : ''}`).join(', ') || '—'}</span>
+            </button>
+            {openC === r.code && (
+              <div className="ct-people">
+                {r.people.sort((a, b) => (b.u.lastSeen || 0) - (a.u.lastSeen || 0)).map(({ u, city, via }) => (
+                  <button key={u.uid} type="button" className="ct-person" onClick={() => openUser(u.uid)}>
+                    <b>@{u.username}</b><small>{city || (via === 'signup' ? 'from sign-up answer' : '')}{u.client ? ` · ${u.client === 'desktop' ? '🖥 desktop' : '🌐 web'}` : ''} · seen {u.lastSeen ? ago(u.lastSeen) : '—'}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen, social, toast }) {
   const [sending, setSending] = useState(false);
   const emailRecent = async () => {
@@ -2181,6 +2274,7 @@ function TeamTab({ social, state, toast }) {
 const NAV = [
   ['Insights', [
     ['overview', 'Overview', '📊', 'How Nibble is doing right now: people online, sign-ups, versions and activity.', ['Click any number to jump to the matching list.', 'Numbers are live while this tab is open; it pauses after 3 minutes in the background to save Firebase reads.']],
+    ['countries', 'Countries', '🌍', 'A report of the countries Nibble is used in: how many people in each, who’s online, new members this week and their cities. Search for a country or city, sort, and download it as a spreadsheet.', ['The country comes from where people connect (IP location). People who haven’t opened Nibble since that was added fall back to the country they picked at sign-up.', 'Click a country to see its people, then click a person to open their details.', 'The same countries show on the home page globe (without any names or numbers).']],
     ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, pet name, UID, IP address or city.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', '“📧 Email newest 3” sends Uvindu and Wageesha (Cc hello@meetnibble.com) the 3 newest members with where they connect from.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
     ['games', 'Games & points', '🎮', 'The points economy and mini games: switch games on or off and set daily limits.', ['Turning a game off hides it for everyone straight away.', 'Points can’t be bought, only earned, so keep daily limits fair.']],
     ['usage', 'Firebase usage', '📈', 'Firestore reads, writes and deletes against the free daily limits: today, every 15 minutes, spikes, live connections and the last 30 days. Plus switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Red dots on the 24-hour chart are spikes: 3× the usual level or more.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
@@ -2259,7 +2353,7 @@ function Dashboard({ social, state }) {
   const [seen, setSeen] = useState(null);
   const [seenErr, setSeenErr] = useState('');
   const loadSeen = (fresh) => social.admin.people('', fresh).then((r) => { setSeen(r.seen || {}); setSeenErr(''); }, (e) => { setSeen((s) => s || {}); setSeenErr(niceError(e)); });
-  useEffect(() => { if (tab === 'users' && seen === null) loadSeen(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((tab === 'users' || tab === 'countries') && seen === null) loadSeen(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={'ad-wrap' + (menu ? ' menu-open' : '')}>
@@ -2314,6 +2408,7 @@ function Dashboard({ social, state }) {
         )}
         {!users && (users === null ? <div className="sa-card"><p className="sa-empty">Couldn't load users — check the Firestore rules are published.</p></div> : <div className="ad-skel"><i /><i /><i /></div>)}
         {users && tab === 'overview' && <Overview social={social} users={list} banned={banned || []} latest={latest} minVersion={minVersion} go={go} />}
+        {users && tab === 'countries' && <CountriesTab users={list} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} social={social} openUser={setOpenUid} />}
         {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} social={social} toast={toast} />}
         {users && tab === 'games' && <GamesTab social={social} state={state} users={list} toast={toast} setOpenUid={setOpenUid} go={go} />}
         {tab === 'team' && <TeamTab social={social} state={state} toast={toast} />}

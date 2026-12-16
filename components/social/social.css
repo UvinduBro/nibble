@@ -1707,3 +1707,23 @@ td.sx-btns { justify-content: flex-end; }
 .fd-soc > b { grid-column: 1 / -1; font-size: 13px; }
 .fd-save { display: flex; justify-content: flex-end; margin: 4px 0 20px; }
 @media (max-width: 760px) { .fd-form, .fd-soc { grid-template-columns: 1fr; } }
+
+/* Admin → Countries */
+.ct-row { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.ct-head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(80px, 1fr) 64px minmax(120px, 1fr) minmax(120px, 1.2fr); gap: 14px; align-items: center; padding: 11px 6px; }
+.ct-head:hover, .ct-row.open .ct-head { background: rgba(255, 255, 255, 0.03); }
+.ct-head:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.ct-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ct-name img { width: 24px; height: 16px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); flex: none; }
+.ct-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ct-name small { color: var(--muted); font-size: 12px; }
+.ct-q { width: 24px; height: 16px; border-radius: 3px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); font-size: 11px; color: var(--muted); }
+.ct-bar { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.ct-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--mint), #ff8fc4); }
+.ct-num { display: flex; align-items: baseline; gap: 6px; } .ct-num b { font-size: 18px; font-variant-numeric: tabular-nums; } .ct-num small { color: var(--muted); font-size: 12px; }
+.ct-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+.ct-cities { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; padding: 4px 6px 14px 40px; }
+.ct-person { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); display: flex; flex-direction: column; gap: 2px; }
+.ct-person:hover, .ct-person:focus-visible { border-color: var(--mint); }
+.ct-person small { color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) { .ct-head { grid-template-columns: 1fr auto; } .ct-bar, .ct-cities, .ct-meta { display: none; } .ct-people { padding-left: 6px; } }

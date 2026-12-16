@@ -446,6 +446,10 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-12-16 Admin → Insights → Countries (country report)
+- `CountriesTab` in AdminApp.js: KPIs (countries, people with a country, top country, new countries this week), search by country / code / city, sort (most people, most new this week, most online, A–Z), source switch (IP location else sign-up answer / IP only / sign-up only), a row per country (flag from `public/flags`, people, share bar, online now, new this week, top cities); click → its people (city, app, last seen) → click opens the user drawer. ⬇ CSV of the shown rows. "Unknown" = no location yet.
+- Data is what the dashboard already loads: the users list, `ipSeen` via `/api/admin/people` (now also loaded when this tab opens) and `social.admin.signups()`. No new routes, no rules change.
+
 ### 2026-12-16 Home: makers card redesigned (dotted Colombo skyline)
 - The "Made by two friends in Colombo" card no longer shows the Uvi / Wagee pets (a dotted Sri Lanka map was tried first and replaced). Left: `components/landing/MakersSkyline.js`, Colombo's skyline in dots on a canvas from shapes in `lib/skyline.js` (420×280 board): Lotus Tower (shaft, lotus bud that cycles pink → lilac → mint → yellow like its night lights, with a glow; spire), World Trade Center twins, Bank of Ceylon, Altair (straight + leaning tower), Cinnamon Life, ITC Ratnadipa, One Galle Face, lower blocks; twinkling windows, a crescent moon, a shimmering lake reflection, dots spring away from the pointer, hovering a building shows its name. Reduced motion: still image.
 - Right: kicker, heading, short copy, the two founders as photo chips linking to `/team/<slug>` (from `getTeam()`), "Read our story" → /about. Styles `.mk*` in app/landing.css. Home stays static.
