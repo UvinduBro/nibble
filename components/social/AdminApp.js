@@ -1573,15 +1573,23 @@ function MarketingTab({ social, state, toast }) {
   const count = lists[list] ? lists[list].total || 0 : 0;
   const test = async () => {
     setBusy('test');
-    try { await social.admin.marketing({ action: 'test', to: testTo, template: tpl, fields }); toast({ text: 'Test sent to ' + testTo }); }
+    try { await social.admin.marketing({ action: 'test', to: testTo, template: tpl, fields, list }); toast({ text: 'Test sent to ' + testTo }); }
     catch (x) { toast({ err: true, text: niceError(x) }); }
     setBusy('');
   };
   const send = async () => {
     const at = when ? new Date(when) : null;
-    if (!window.confirm(`${at ? 'Schedule' : 'Send'} “${fields.subject}” to ${count.toLocaleString()} ${lists[list] ? lists[list].label.toLowerCase() : 'people'}${at ? ' for ' + at.toLocaleString() : ' now'}? This can’t be undone.`)) return;
+    if (!window.confirm(`${at ? 'Schedule' : 'Send'} “${fields.subject}” to ${count.toLocaleString()} ${lists[list] ? lists[list].label.toLowerCase() : 'people'}${at ? ' for ' + at.toLocaleString() : ' now'}? This can’t be undone.${list === 'registered' ? '\n\nThis includes people who did not sign up for news. The privacy page says news goes only to people who did.' : ''}`)) return;
     setBusy('send');
     try {
+      if (list === 'registered') {
+        let offset = 0;
+        do {
+          const s = await social.admin.marketing({ action: 'sync-registered', offset });
+          if (s.failed) throw new Error(`Couldn’t add ${s.failed} people, so nothing was sent. Try again.`);
+          offset = s.next;
+        } while (offset);
+      }
       const r = await social.admin.marketing({ action: 'send', list, template: tpl, fields, ...(at ? { scheduledAt: at.toISOString() } : {}) });
       toast({ text: r.scheduled ? 'Campaign scheduled 📅' : 'Campaign is going out 🚀' });
       setWhen('');

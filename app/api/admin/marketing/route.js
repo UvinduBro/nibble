@@ -4,9 +4,10 @@
 //   POST { action: 'import', list, consent, contacts: [{ email, first, last }] }   up to 25 per call
 //   POST { action: 'test', to, template, fields }    one copy to you
 //   POST { action: 'send', list, template, fields, scheduledAt? }                  the whole list
+import { authEmails } from '../../../../lib/authEmails';
 import { adminUid, bearer } from '../../../../lib/adminAuth';
 import { sendMail, mailFrom, EMAIL_RE } from '../../../../lib/mail';
-import { marketingReady, countSubscribers, listBroadcasts, sendCampaign, importBatch, listId, LISTS, cleanEmail } from '../../../../lib/marketing';
+import { marketingReady, countSubscribers, listBroadcasts, sendCampaign, importBatch, listId, LISTS, cleanEmail, addRegistered, pruneRegistered, forAccounts, REG_LABEL } from '../../../../lib/marketing';
 import { renderEmail, fillForPreview, TEMPLATES } from '../../../../lib/emailTemplates';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,15 @@ export async function GET(req) {
     listBroadcasts().catch(() => []),
   ]);
   const lists = Object.fromEntries(keys.map((k, i) => [k, { label: LISTS[k].label, ready: !!listId(k), ...counts[i] }]));
+  try { lists.registered = { label: REG_LABEL, ready: true, total: (await accountEmails()).length, capped: false }; }
+  catch (e) { console.error('registered users:', e && e.message); lists.registered = { label: REG_LABEL + ' (can’t read account emails)', ready: false, total: 0, capped: false }; }
   return Response.json({ ready: true, from: mailFrom(), lists, subscribers: lists.subscribers.total, broadcasts }, { headers: h });
+}
+
+// verified emails of every account
+async function accountEmails() {
+  const all = await authEmails(true);
+  return [...new Set(Object.values(all).filter((u) => u.v).map((u) => cleanEmail(u.e)).filter(Boolean))].sort();
 }
 
 // ---------- reading a contact list from a link ----------
@@ -129,6 +138,21 @@ export async function POST(req) {
     return Response.json({ ok: true, ...(await importBatch(contacts, list)) }, { headers: h });
   }
 
+  // copy account emails into the Registered users list, 25 at a time, before a campaign goes to it
+  if (b.action === 'sync-registered') {
+    try {
+      const emails = await accountEmails();
+      const offset = Math.max(0, Math.floor(Number(b.offset) || 0));
+      if (!offset) await pruneRegistered(new Set(emails));
+      const failed = await addRegistered(emails.slice(offset, offset + 25));
+      const next = offset + 25;
+      return Response.json({ ok: true, failed, next: next < emails.length ? next : 0 }, { headers: h });
+    } catch (e) {
+      console.error('registered sync failed:', e && e.message);
+      return bad('Couldn’t prepare the Registered users list: ' + String((e && e.message) || 'error').slice(0, 160), 502);
+    }
+  }
+
   // campaigns
   const template = TEMPLATES.some((t) => t.id === b.template) ? b.template : 'letter';
   const mail = renderEmail(template, b.fields || {});
@@ -140,12 +164,12 @@ export async function POST(req) {
     if (b.action === 'test') {
       const to = String(b.to || '').trim().toLowerCase();
       if (!EMAIL_RE.test(to)) return bad('Add the address to send the test to.');
-      const r = await sendMail({ to, subject: '[Test] ' + fillForPreview(mail.subject, to), text: fillForPreview(mail.text, to), html: fillForPreview(mail.html, to), tags: [{ name: 'type', value: 'test' }] });
+      const r = await sendMail({ to, subject: '[Test] ' + fillForPreview(mail.subject, to), text: fillForPreview(mail.text, to), html: fillForPreview(b.list === 'registered' ? forAccounts(mail.html) : mail.html, to), tags: [{ name: 'type', value: 'test' }] });
       if (!r.sent) return bad('Couldn’t send the test.', 502);
       return Response.json({ ok: true, test: true }, { headers: h });
     }
     if (b.action !== 'send') return bad('Unknown action.');
-    const list = LISTS[b.list] ? b.list : 'subscribers';
+    const list = LISTS[b.list] || b.list === 'registered' ? b.list : 'subscribers';
     if (Date.now() - lastSend < 120_000) return bad('A campaign just went out. Wait a couple of minutes.', 429);
     let scheduledAt = '';
     if (b.scheduledAt) {
