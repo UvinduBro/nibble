@@ -40,10 +40,10 @@ export async function GET(req) {
   return Response.json({ ready: true, from: mailFrom(), lists, subscribers: lists.subscribers.total, broadcasts }, { headers: h });
 }
 
-// verified emails of every account
+// every account's email, verified or not (the owner asked to include unverified ones)
 async function accountEmails() {
   const all = await authEmails(true);
-  return [...new Set(Object.values(all).filter((u) => u.v).map((u) => cleanEmail(u.e)).filter(Boolean))].sort();
+  return [...new Set(Object.values(all).map((u) => cleanEmail(u.e)).filter(Boolean))].sort();
 }
 
 // ---------- reading a contact list from a link ----------

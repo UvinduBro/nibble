@@ -316,7 +316,7 @@ Newest first. Add an entry for every piece of work.
 - **2026-12-21** Admin → Marketing: new template `thanks` ("Thank you + our story") in `lib/emailTemplates.js`: headline,
   intro, story card (`sub`), country flag emojis (`bullets`), $5/year support card. Nothing was sent. Note: the privacy
   page says news goes only to people who opted in, so send it to Subscribers.
-  Later the same day the owner asked for a **Registered users** option in "Send to": verified Auth emails, copied into a
+  Later the same day the owner asked for a **Registered users** option in "Send to": all Auth emails (unverified included, at the owner's request), copied into a
   Resend segment "Nibble registered users" (created by name) just before sending; deleted accounts are pruned and
   unsubscribes are respected. The privacy page wording has not been changed.
 
