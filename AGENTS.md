@@ -313,6 +313,10 @@ caller's Firebase ID token with `lib/adminAuth.js` (reads `admins/{uid}` with th
 
 Newest first. Add an entry for every piece of work.
 
+- **2026-12-21** Admin → Marketing: new template `thanks` ("Thank you + our story") in `lib/emailTemplates.js`: headline,
+  intro, story card (`sub`), country flag emojis (`bullets`), $5/year support card. Nothing was sent. Note: the privacy
+  page says news goes only to people who opted in, so send it to Subscribers.
+
 - **2026-11-24** Nibble is live on the **Microsoft Store** (`MS_STORE` in `lib/facts.js`, listed as "Meet Nibble" by Webackzer;
   package identity in `tools/msstore/build.ps1`). Official Store badge + a Mac badge (`StoreBadges.js`) in the hero, on
   `/download`, in the final CTA, and "Recommended" in the download panel's Windows tab. Home split into pages:
