@@ -492,7 +492,15 @@ function CountriesTab({ users, seen, seenErr, reloadSeen, social, openUser }) {
   );
 }
 
-function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, reloadSeen, social, toast }) {
+const MAIL_HOW = { google: 'Google', apple: 'Apple', email: 'email + password', phone: 'phone' };
+// the sign-in email under a username in Admin → Users (from Firebase Auth)
+function MailLine({ m, loading }) {
+  if (loading) return <small className="ad-mailline dim">…</small>;
+  if (!m || !m.e) return null;
+  return <small className="ad-mailline" title={(m.v ? 'Verified' : 'Not verified') + (m.p ? ' · signs in with ' + (MAIL_HOW[m.p.split(' ')[0]] || m.p) : '')}>✉️ {m.e}{!m.v && <em className="ad-tag warn">unverified</em>}</small>;
+}
+
+function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUid, setOpenUid, me, seen, seenErr, emails, emailsErr, reloadSeen, social, toast }) {
   const [sending, setSending] = useState(false);
   const emailRecent = async () => {
     if (!confirm('Email the 3 newest members (name, location, IP) to Uvindu and Wageesha, with hello@meetnibble.com in Cc?')) return;
@@ -519,7 +527,8 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   const needle = q.trim().toLowerCase().replace(/^@/, '');
   let shown = users.filter(tests[filter] || tests.all);
   const net = (u) => (seen && seen[u.uid]) || null;
-  if (needle) shown = shown.filter((u) => { const n = net(u); return u.username.toLowerCase().includes(needle) || u.petName.toLowerCase().includes(needle) || u.uid.toLowerCase().startsWith(needle) || (n && (n.ip.toLowerCase().startsWith(needle) || placeOf(n).toLowerCase().includes(needle))); });
+  const mail = (u) => (emails && emails[u.uid]) || null;
+  if (needle) shown = shown.filter((u) => { const n = net(u); return u.username.toLowerCase().includes(needle) || (mail(u) && mail(u).e.toLowerCase().includes(needle)) || u.petName.toLowerCase().includes(needle) || u.uid.toLowerCase().startsWith(needle) || (n && (n.ip.toLowerCase().startsWith(needle) || placeOf(n).toLowerCase().includes(needle))); });
   const cmp = {
     online: (a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen),
     new: (a, b) => b.createdAt - a.createdAt,
@@ -530,10 +539,10 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   shown = [...shown].sort(cmp);
 
   const exportCsv = () => {
-    const head = ['username', 'uid', 'pet_name', 'character', 'animal', 'outfit', 'online', 'last_seen', 'joined', 'platform', 'version', 'accessories', 'colour', 'makeup', 'points', 'items_owned', 'suspended', 'ip', 'city', 'region', 'country', 'ip_seen'];
+    const head = ['username', 'email', 'email_verified', 'sign_in', 'uid', 'pet_name', 'character', 'animal', 'outfit', 'online', 'last_seen', 'joined', 'platform', 'version', 'accessories', 'colour', 'makeup', 'points', 'items_owned', 'suspended', 'ip', 'city', 'region', 'country', 'ip_seen'];
     const iso = (t) => (t ? new Date(t).toISOString() : '');
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = shown.map((u) => [u.username, u.uid, u.petName, u.skin, (u.style || {}).sp || '', (u.style || {}).of || '', u.online, iso(u.lastSeen), iso(u.createdAt), u.client, u.ver, u.acc.join(' '), u.tint, u.makeup, u.wallet ? u.wallet.points : '', u.wallet ? u.wallet.owned.length : '', bannedMap.has(u.uid), ...(net(u) ? [net(u).ip, net(u).city, net(u).region, net(u).country, iso(net(u).at)] : ['', '', '', '', ''])]);
+    const rows = shown.map((u) => [u.username, mail(u) ? mail(u).e : '', mail(u) ? mail(u).v : '', mail(u) ? mail(u).p : '', u.uid, u.petName, u.skin, (u.style || {}).sp || '', (u.style || {}).of || '', u.online, iso(u.lastSeen), iso(u.createdAt), u.client, u.ver, u.acc.join(' '), u.tint, u.makeup, u.wallet ? u.wallet.points : '', u.wallet ? u.wallet.owned.length : '', bannedMap.has(u.uid), ...(net(u) ? [net(u).ip, net(u).city, net(u).region, net(u).country, iso(net(u).at)] : ['', '', '', '', ''])]);
     const csv = [head, ...rows].map((r) => r.map(esc).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -545,7 +554,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   return (
     <div className="sa-card ad-users">
       <div className="ad-toolbar">
-        <input className="ad-search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="🔍  Search username, pet, UID, IP or place…" />
+        <input className="ad-search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="🔍  Search username, email, pet, UID, IP or place…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <button className="btn small ghost" onClick={exportCsv} disabled={!shown.length}>⬇ CSV</button>
         <button className="btn small ghost" onClick={emailRecent} disabled={sending} title="Email the 3 newest members with their location to the founders">{sending ? '…' : '📧 Email newest 3'}</button>
@@ -557,13 +566,14 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
       </div>
       <RemovedBox social={social} toast={toast} />
       {seenErr && <div className="ad-alert">Couldn’t load IP addresses and locations: {seenErr} <button className="sa-link" onClick={reloadSeen}>Try again</button></div>}
+      {emailsErr && <div className="ad-alert">Emails aren’t showing: {emailsErr} <button className="sa-link" onClick={reloadSeen}>Try again</button></div>}
       <div className="ad-thead"><span>User</span><span>Status</span><span>App</span><span>Points</span><span>Location</span><span>Joined</span><span>Last seen</span></div>
       {shown.slice(0, limit).map((u) => {
         const ban = bannedMap.get(u.uid);
         const old = u.client === 'desktop' && u.ver && minVersion && verLess(u.ver, minVersion);
         return (
           <div key={u.uid} role="button" tabIndex={0} className={'ad-row' + (ban ? ' banned' : '')} onClick={() => setOpenUid(u.uid)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpenUid(u.uid))}>
-            <span className="ad-row-user"><Ava u={u} size={42} /><span><b>@{u.username}{u.uid === me && <em className="ad-tag ok">you</em>}</b><small>{u.petName || skinInfo(u.skin).label}{lookLabel(u) ? ` · ${lookLabel(u)}` : ''}{u.status ? ` · “${u.status}”` : ''}</small></span></span>
+            <span className="ad-row-user"><Ava u={u} size={42} /><span><b>@{u.username}{u.uid === me && <em className="ad-tag ok">you</em>}</b><small>{u.petName || skinInfo(u.skin).label}{lookLabel(u) ? ` · ${lookLabel(u)}` : ''}{u.status ? ` · “${u.status}”` : ''}</small><MailLine m={mail(u)} loading={emails === null} /></span></span>
             <span className="ad-row-st">
               {ban ? <em className="ad-tag bad">suspended</em> : u.online ? <em className={'ad-tag ' + (u.dnd ? 'warn' : 'ok')}>{u.dnd ? 'busy' : 'online'}</em> : <em className="ad-tag">offline</em>}
               {(u.acc.length > 0 || u.tint || u.makeup) && <em className="ad-tag vio" title="Customized">✨</em>}
@@ -583,7 +593,7 @@ function Users({ users, bannedMap, latest, minVersion, filter, setFilter, openUi
   );
 }
 
-function UserDrawer({ u, ban, social, me, toast, onClose, minVersion, users, openUser }) {
+function UserDrawer({ u, ban, social, me, toast, onClose, minVersion, users, openUser, mail }) {
   const [busy, setBusy] = useState('');
   const [info, setInfo] = useState(null); // { friends, seen } from /api/admin/people
   const [infoErr, setInfoErr] = useState('');
@@ -622,6 +632,7 @@ function UserDrawer({ u, ban, social, me, toast, onClose, minVersion, users, ope
         </p>
         {ban && <div className="ad-alert">Suspended by @{ban.by || 'admin'} {ago(ban.at)}{ban.reason ? ` — “${ban.reason}”` : ''}</div>}
         <div className="ad-kvs">
+          {row('Email', mail && mail.e ? <span className="ad-mail"><code className="sa-copy" onClick={() => { navigator.clipboard?.writeText(mail.e); toast({ text: 'Email copied' }); }}>{mail.e} ⧉</code>{mail.v ? <em className="ad-tag ok">verified</em> : <em className="ad-tag warn">not verified</em>}{mail.p && <small> · {MAIL_HOW[mail.p.split(' ')[0]] || mail.p}</small>}</span> : mail ? 'No email (signed in another way)' : '—')}
           {row('Pet name', u.petName || '—')}
           {row('Character', skinInfo(u.skin).label)}
           {row('Status', u.status ? `“${u.status}”` : '—')}
@@ -2275,7 +2286,7 @@ const NAV = [
   ['Insights', [
     ['overview', 'Overview', '📊', 'How Nibble is doing right now: people online, sign-ups, versions and activity.', ['Click any number to jump to the matching list.', 'Numbers are live while this tab is open; it pauses after 3 minutes in the background to save Firebase reads.']],
     ['countries', 'Countries', '🌍', 'A report of the countries Nibble is used in: how many people in each, who’s online, new members this week and their cities. Search for a country or city, sort, and download it as a spreadsheet.', ['The country comes from where people connect (IP location). People who haven’t opened Nibble since that was added fall back to the country they picked at sign-up.', 'Click a country to see its people, then click a person to open their details.', 'The same countries show on the home page globe (without any names or numbers).']],
-    ['users', 'Users', '👥', 'Everyone with an account: look someone up, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, pet name, UID, IP address or city.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', '“📧 Email newest 3” sends Uvindu and Wageesha (Cc hello@meetnibble.com) the 3 newest members with where they connect from.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
+    ['users', 'Users', '👥', 'Everyone with an account: look someone up, see their email, check their version, IP address and location, see their friends, reset their look, adjust points or suspend them.', ['Search by username, email, pet name, UID, IP address or city.', 'The email under each name is the one they sign in with (from Firebase sign-ins). Click it in their details to copy it.', 'Click a person to open their details on the right: friends, IP address, location and earlier addresses.', 'The IP address is recorded when someone opens Nibble while signed in, so people who haven’t opened it since show “—”.', '“📧 Email newest 3” sends Uvindu and Wageesha (Cc hello@meetnibble.com) the 3 newest members with where they connect from.', 'Suspending stops them posting anywhere; it doesn’t delete anything.']],
     ['games', 'Games & points', '🎮', 'The points economy and mini games: switch games on or off and set daily limits.', ['Turning a game off hides it for everyone straight away.', 'Points can’t be bought, only earned, so keep daily limits fair.']],
     ['usage', 'Firebase usage', '📈', 'Firestore reads, writes and deletes against the free daily limits: today, every 15 minutes, spikes, live connections and the last 30 days. Plus switches that save quota.', ['Turn on Saver mode when reads pass about 70% of the limit.', 'Red dots on the 24-hour chart are spikes: 3× the usual level or more.', 'Limits reset at 1:30 PM Sri Lanka time (midnight Pacific).']],
     ['analytics', 'Google Analytics', '🌐', 'Website visitors from Google Analytics: people right now, users, sessions, top pages, where visitors come from, countries, devices and events.', ['Only visitors who tap OK on the cookie banner are counted.', 'Compare 7, 28 or 90 days; the arrows compare with the period before.']],
@@ -2352,7 +2363,9 @@ function Dashboard({ social, state }) {
   // IP + location per person (server-only ipSeen, via /api/admin/people), loaded when Users opens
   const [seen, setSeen] = useState(null);
   const [seenErr, setSeenErr] = useState('');
-  const loadSeen = (fresh) => social.admin.people('', fresh).then((r) => { setSeen(r.seen || {}); setSeenErr(''); }, (e) => { setSeen((s) => s || {}); setSeenErr(niceError(e)); });
+  const [emails, setEmails] = useState(null); // uid → { e, v, p } from Firebase Auth (via /api/admin/people)
+  const [emailsErr, setEmailsErr] = useState('');
+  const loadSeen = (fresh) => social.admin.people('', fresh).then((r) => { setSeen(r.seen || {}); setSeenErr(''); setEmails(r.emails || {}); setEmailsErr(r.emailsErr || ''); }, (e) => { setSeen((s) => s || {}); setSeenErr(niceError(e)); setEmails((x) => x || {}); });
   useEffect(() => { if ((tab === 'users' || tab === 'countries') && seen === null) loadSeen(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -2409,7 +2422,7 @@ function Dashboard({ social, state }) {
         {!users && (users === null ? <div className="sa-card"><p className="sa-empty">Couldn't load users — check the Firestore rules are published.</p></div> : <div className="ad-skel"><i /><i /><i /></div>)}
         {users && tab === 'overview' && <Overview social={social} users={list} banned={banned || []} latest={latest} minVersion={minVersion} go={go} />}
         {users && tab === 'countries' && <CountriesTab users={list} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} social={social} openUser={setOpenUid} />}
-        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} reloadSeen={() => loadSeen(true)} social={social} toast={toast} />}
+        {users && tab === 'users' && <Users users={list} bannedMap={bannedMap} latest={latest} minVersion={minVersion} filter={filter} setFilter={setFilter} openUid={openUid} setOpenUid={setOpenUid} me={state.user.uid} seen={seen} seenErr={seenErr} emails={emails} emailsErr={emailsErr} reloadSeen={() => loadSeen(true)} social={social} toast={toast} />}
         {users && tab === 'games' && <GamesTab social={social} state={state} users={list} toast={toast} setOpenUid={setOpenUid} go={go} />}
         {tab === 'team' && <TeamTab social={social} state={state} toast={toast} />}
         {users && tab === 'tea' && <TeaTab social={social} state={state} users={list} toast={toast} go={go} setOpenUid={setOpenUid} />}
@@ -2428,7 +2441,7 @@ function Dashboard({ social, state }) {
       </main>
       </div>
 
-      {open && <UserDrawer key={open.uid} u={open} ban={bannedMap.get(open.uid)} social={social} me={state.user.uid} toast={toast} onClose={() => setOpenUid('')} minVersion={minVersion} users={list} openUser={setOpenUid} />}
+      {open && <UserDrawer mail={emails && openUid ? emails[openUid] : null} key={open.uid} u={open} ban={bannedMap.get(open.uid)} social={social} me={state.user.uid} toast={toast} onClose={() => setOpenUid('')} minVersion={minVersion} users={list} openUser={setOpenUid} />}
       <Toast note={note} onDone={() => setNote(null)} />
     </div>
   );

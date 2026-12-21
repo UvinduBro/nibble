@@ -1,5 +1,6 @@
 // Admin → Users: things a browser can't read for other people.
-//   GET                → { seen: { uid: { ip, city, region, country, at, client } } } for the users table
+//   GET                → { seen: { uid: { ip, city, region, country, at, client } }, emails: { uid: { e, v, p } } }
+//                        for the users table (emails from Firebase Auth; emailsErr when the role is missing)
 //   GET ?uid=<uid>     → { friends: [{ uid, username, since }], seen: <ipSeen doc or null> } for the drawer
 //   POST { action: 'forget', uid } → deletes ipSeen/{uid} (used when an admin removes a profile)
 //   POST { action: 'digest' } → emails the founders (Cc hello@) the 3 newest members
@@ -13,6 +14,7 @@ import { adminUid, bearer } from '../../../../lib/adminAuth';
 import { fsGet, fsDelete, fsQuery, serviceKey } from '../../../../lib/gcp';
 import { SEEN_COL } from '../../../../lib/seen';
 import { sendRecentDigest } from '../../../../lib/teamAlerts';
+import { authEmails } from '../../../../lib/authEmails';
 import { removeProfile, restoreProfile, recoverByName, listRemoved } from '../../../../lib/removedUsers';
 
 export const dynamic = 'force-dynamic';
@@ -60,7 +62,16 @@ export async function GET(req) {
       for (const d of docs) seen[d.id] = { ip: d.data.ip || '', city: d.data.city || '', region: d.data.region || '', country: d.data.country || '', at: d.data.at || 0, client: d.data.client || '', n: Array.isArray(d.data.ips) ? d.data.ips.length : 0 };
       all = { at: Date.now(), data: seen };
     }
-    return Response.json({ seen: all.data, at: all.at }, { headers: h });
+    // emails come from Firebase Auth; a missing role shouldn't hide the locations, so it's a soft error
+    let emails = null, emailsErr = '';
+    try { emails = await authEmails(fresh); }
+    catch (e) {
+      console.error('people emails:', e && e.message);
+      emailsErr = e && (e.status === 403 || e.status === 401)
+        ? 'the service account can’t read Firebase sign-ins yet. In Google Cloud → IAM, give it the “Firebase Authentication Viewer” role.'
+        : 'couldn’t reach Firebase Auth (' + ((e && e.message) || 'error') + ').';
+    }
+    return Response.json({ seen: all.data, at: all.at, emails, emailsErr }, { headers: h });
   } catch (e) {
     console.error('people:', e && e.message);
     return bad(FS_ERR, 502);

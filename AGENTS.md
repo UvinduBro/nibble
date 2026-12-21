@@ -446,6 +446,11 @@ Newest first. Add an entry for every piece of work.
   music shuffle/repeat. Website: redesign, bug reports/feedback, sign-up questions, Firebase usage
   tab + Saver mode, launch on meetnibble.com (SEO, contact form, privacy/terms, analytics).
 
+### 2026-12-21 Admin → Users: sign-in emails
+- Each user row shows their sign-in email (✉️, "unverified" tag when not verified); the drawer has an Email row (copy, verified or not, signs in with Google / Apple / email + password). Search and CSV include email, email_verified, sign_in.
+- Emails live in Firebase Auth, so `lib/authEmails.js` lists accounts with the service account (Identity Toolkit `projects/{id}/accounts:batchGet`, 1000 a page, cached 5 min) and `GET /api/admin/people` returns `emails { uid: { e, v, p } }` next to `seen`. A missing permission is a soft error (`emailsErr`, shown above the table); locations still load.
+- **Owner to-do:** give the service account the **Firebase Authentication Viewer** role in Google Cloud → IAM, or emails won't show. No Firestore rules change. Tested in test mode (emails from the fake accounts); the live Auth call wasn't run from the sandbox.
+
 ### 2026-12-16 Admin → Insights → Countries (country report)
 - `CountriesTab` in AdminApp.js: KPIs (countries, people with a country, top country, new countries this week), search by country / code / city, sort (most people, most new this week, most online, A–Z), source switch (IP location else sign-up answer / IP only / sign-up only), a row per country (flag from `public/flags`, people, share bar, online now, new this week, top cities); click → its people (city, app, last seen) → click opens the user drawer. ⬇ CSV of the shown rows. "Unknown" = no location yet.
 - Data is what the dashboard already loads: the users list, `ipSeen` via `/api/admin/people` (now also loaded when this tab opens) and `social.admin.signups()`. No new routes, no rules change.
