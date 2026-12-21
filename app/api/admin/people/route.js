@@ -70,7 +70,7 @@ export async function GET(req) {
       const msg = (e && e.message) || 'error';
       const off = msg.match(/has not been used in project (\d+)/);
       emailsErr = off
-        ? `turn on the “Identity Toolkit API” for the service account’s project (${off[1]}): console.cloud.google.com/apis/library/identitytoolkit.googleapis.com?project=${off[1]} → Enable, wait a few minutes, then try again.`
+        ? `turn on the “Identity Toolkit API” for the service account’s project (${off[1]}): console.cloud.google.com/apis/library/identitytoolkit.googleapis.com?project=${off[1]} → Enable, wait a few minutes, then try again. Or, in the nibblex project’s IAM, give the service account the “Service Usage Consumer” role.`
         : e && (e.status === 403 || e.status === 401)
           ? 'the service account can’t read Firebase sign-ins yet. In Google Cloud → IAM, give it the “Firebase Authentication Viewer” role. (Google said: ' + msg.slice(0, 160) + ')'
           : 'couldn’t reach Firebase Auth (' + msg.slice(0, 160) + ').';
