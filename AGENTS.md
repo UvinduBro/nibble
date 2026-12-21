@@ -313,6 +313,10 @@ caller's Firebase ID token with `lib/adminAuth.js` (reads `admins/{uid}` with th
 
 Newest first. Add an entry for every piece of work.
 
+- **2026-12-21** SEO: `/team/<slug>` `dateModified` is now a full date and time (Search Console: "Invalid datetime value"),
+  taken from the Admin → Founder profiles save time, else `TEAM_UPDATED` in `lib/team.js` (bump it when the default
+  profiles change). Before, it was a bare date that changed every day.
+
 - **2026-12-21** Admin → Marketing: new template `thanks` ("Thank you + our story") in `lib/emailTemplates.js`: headline,
   intro, story card (`sub`), country flag emojis (`bullets`), $5/year support card. Nothing was sent. Note: the privacy
   page says news goes only to people who opted in, so send it to Subscribers.

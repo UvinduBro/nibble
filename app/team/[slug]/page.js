@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getTeam, DEFAULT_TEAM, SOCIALS, bioParas, personUrl } from '../../../lib/team';
+import { getTeam, DEFAULT_TEAM, TEAM_UPDATED, SOCIALS, bioParas, personUrl } from '../../../lib/team';
 import { SITE, NAME, ldJson, crumbsLd, orgLd } from '../../../lib/facts';
 import { SiteHeader, SiteFooter } from '../../../components/landing/HomeParts';
 import { SocialIcon } from '../../../components/About';
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }) {
 export function personLd(p, all) {
   return {
     '@context': 'https://schema.org', '@type': 'ProfilePage', '@id': personUrl(SITE, p) + '#page', url: personUrl(SITE, p),
-    name: `${p.name} · ${NAME}`, dateModified: new Date().toISOString().slice(0, 10),
+    name: `${p.name} · ${NAME}`, dateModified: p.updated || TEAM_UPDATED,
     mainEntity: {
       '@type': 'Person', '@id': personUrl(SITE, p) + '#person', name: p.name, ...(p.aka.length ? { alternateName: p.aka } : {}),
       jobTitle: p.role, description: bioParas(p.bio).join(' '), image: abs(p.photo), url: personUrl(SITE, p),
